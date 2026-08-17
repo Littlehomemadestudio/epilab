@@ -171,6 +171,26 @@ export interface SimulationConfig {
    *  Amplitude 0 = no seasonality. 0.3 = ±30% seasonal swing. Phase in days (0 = peak at day 0). */
   seasonalAmplitude: number
   seasonalPhase: number
+  /** Whether to use age-structured severity (elderly higher mortality, children more contacts). */
+  ageStructured: boolean
+}
+
+// ─── Age structure ──────────────────────────────────────────────────────────
+
+export interface AgeSeverityMultiplier {
+  /** Relative hospitalization rate multiplier by age group (1 = baseline). */
+  hospitalization: number
+  /** Relative mortality rate multiplier by age group (1 = baseline). */
+  mortality: number
+  /** Relative contact rate multiplier by age group (1 = baseline). */
+  contacts: number
+}
+
+/** Age-structured severity multipliers. Index: 0=children (0-17), 1=adults (18-64), 2=elderly (65+). */
+export const AGE_SEVERITY: Record<string, AgeSeverityMultiplier> = {
+  children: { hospitalization: 0.3, mortality: 0.1, contacts: 1.3 },  // more contacts (school), less severe
+  adults: { hospitalization: 1.0, mortality: 1.0, contacts: 1.0 },    // baseline
+  elderly: { hospitalization: 2.5, mortality: 5.0, contacts: 0.6 },   // fewer contacts, much more severe
 }
 
 // ─── Simulation events ──────────────────────────────────────────────────────

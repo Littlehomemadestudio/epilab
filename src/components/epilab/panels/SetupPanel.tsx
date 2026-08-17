@@ -263,6 +263,17 @@ export function SetupPanel() {
               <Label htmlFor="stoch-toggle" className="text-xs">Stochastic jitter</Label>
               <Switch id="stoch-toggle" checked={config.stochastic} onCheckedChange={setStochastic} />
             </div>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="age-toggle" className="text-xs">Age-structured severity</Label>
+              <Switch
+                id="age-toggle"
+                checked={config.ageStructured ?? false}
+                onCheckedChange={(v) => useEpiLab.setState((s) => ({ config: { ...s.config, ageStructured: v } }))}
+              />
+            </div>
+            <div className="text-[10px] text-muted-foreground">
+              When enabled, elderly populations have higher hospitalization/mortality rates, children have more contacts but less severe outcomes. Derived from each region's median age.
+            </div>
           </div>
         </Section>
 

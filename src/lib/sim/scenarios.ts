@@ -302,6 +302,7 @@ export function configFromScenario(scenario: Scenario, overrides: Partial<Simula
     scenarioId: scenario.id,
     seasonalAmplitude: overrides.seasonalAmplitude ?? scenario.seasonalAmplitude ?? 0,
     seasonalPhase: overrides.seasonalPhase ?? scenario.seasonalPhase ?? 0,
+    ageStructured: overrides.ageStructured ?? false,
   }
 }
 

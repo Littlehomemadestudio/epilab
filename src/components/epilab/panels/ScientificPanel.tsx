@@ -58,8 +58,9 @@ export function ScientificPanel() {
               <div>dD/dt = δ·H·μ·Ω</div>
               <div>dV/dt = ν·S (vaccination)</div>
               <div className="mt-1 border-t border-border/50 pt-1 text-[9px] text-muted-foreground">
-                β_eff = β · (1−β_red) · (1−contact_red) · Φ(t)<br />
+                β_eff = β · (1−β_red) · (1−contact_red) · Φ(t) · Α(age)<br />
                 Φ(t) = 1 + A·cos(2π·(t−φ)/365) (seasonal forcing; A=0 disables)<br />
+                Α(age) = age-structured contact multiplier (children 1.3×, adults 1.0×, elderly 0.6×)<br />
                 Ω = 1 + max(0, H/C−1)·2 (healthcare-overwhelm mortality multiplier)<br />
                 ω = 1/immunityDays (waning immunity; 0 if lifelong)
               </div>
@@ -84,11 +85,13 @@ export function ScientificPanel() {
             <ParamRow k="μ_mut (mutation rate)" v={p.mutationRate.toFixed(4)} hint={`${(p.mutationRate * 365).toFixed(1)} variants/year expected`} />
             <ParamRow k="Δβ (mutation magnitude)" v={`${(p.mutationMagnitude * 100).toFixed(0)}%`} hint="β change per variant" />
             <ParamRow k="ε (immune escape)" v={`${(p.immuneEscape * 100).toFixed(0)}%`} hint="immunity lost per variant" />
+            <ParamRow k="Age-structured" v={cfg.ageStructured ? 'enabled' : 'disabled'} hint={cfg.ageStructured ? 'hosp/mort scaled by age distribution' : 'uniform severity across ages'} />
             {selectedRegion && regionMetrics && (
               <>
                 <div className="my-2 border-t border-border" />
                 <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                   Effective in {selectedRegion.name}
+                  {cfg.ageStructured && <span className="ml-1 text-foreground">(median age {selectedRegion.medianAge})</span>}
                 </div>
                 <ParamRow k="β_eff (after interventions)" v={betaEff.toFixed(3)} />
                 <ParamRow k="R₀ effective" v={regionMetrics.R0.toFixed(2)} />

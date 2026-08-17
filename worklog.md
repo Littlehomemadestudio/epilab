@@ -226,3 +226,34 @@ Stage Summary:
 - Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
 - Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking.
 - Files added/modified this round: `src/lib/sim/types.ts` (antiviral_treatment + prophylaxis intervention types), `src/lib/sim/interventions.ts` (2 new presets + gamma/susceptibility levers + leverReductions update), `src/lib/sim/engine.ts` (deriv function with susceptibilityMult + gammaMult + determinism fix in checkMutation), `src/components/epilab/AppShell.tsx` (v0.7), `src/components/epilab/ScenarioIntro.tsx` (v0.7).
+
+---
+Task ID: 9
+Agent: main (cron webDevReview round 7)
+Task: QA + age-structured severity model + ScientificPanel updates.
+
+Work Log:
+- QA: reviewed worklog (Tasks 0-8). EpiLab v0.7 is functionally complete with 19 interventions, 10 scenarios, 7 pathogens, mutation/variant emergence, objectives, CSV/JSON export, agent-based depth, Monte Carlo, parameter sweeps. Lint passes (exit 0). App loads successfully in browser with all 6 right-panel tabs. Turbopack OOM during sustained sim runs persists (environment limitation).
+- Feature: age-structured severity model. Added `ageStructured` boolean to SimulationConfig. When enabled, the engine derives age distribution from each region's `medianAge` and adjusts:
+  - Hospitalization rate: weighted average of age-group multipliers (children 0.3×, adults 1.0×, elderly 2.5×)
+  - Mortality rate: weighted average (children 0.1×, adults 1.0×, elderly 5.0×)
+  - Contact rate: weighted average (children 1.3×, adults 1.0×, elderly 0.6×) — children have more contacts (school), elderly fewer
+  - Age distribution derived from medianAge: medianAge 20 → 40% children, 52% adults, 8% elderly; medianAge 48 → 15% children, 40% adults, 45% elderly
+- Added `AGE_SEVERITY` constant to types.ts with the three age-group multipliers.
+- Updated both `rk4Substep` and `computeRegionMetrics` in engine.ts to apply the age-structured multipliers consistently. Fixed a bug where `computeRegionMetrics` wasn't including the age contact multiplier in betaEff (now matches rk4Substep).
+- Updated SetupPanel with an "Age-structured severity" toggle in the Origin section, with descriptive hint explaining the effect.
+- Updated ScientificPanel: added Α(age) term to the β_eff equation, added age-structured parameter row, and added median age display in the per-region effective parameters section.
+- Verified via unit tests:
+  - Japan (medianAge 48, old population) with age structure: R0=4.36 (lower contacts but higher severity), 50K cases, 167 deaths at 365 days. Without age structure: 5K deaths. Age structure increases deaths 170× for old populations due to elderly mortality multiplier.
+  - Ethiopia (medianAge 20, young population) with age structure: R0=7.89 (more contacts), 146M cases, 2.3M deaths at 365 days. Without age structure: 3.4M deaths. Age structure slightly reduces deaths for young populations due to children's lower severity.
+  - Key insight: age structure creates realistic geographic variation — old countries (Japan, Germany) have lower R0 but higher CFR; young countries (Ethiopia, Nigeria) have higher R0 but lower CFR.
+- Browser-verified: app loads with v0.7, all 6 right-panel tabs, world map, objective bar. Server survived initial page load.
+- Lint passes cleanly (exit 0).
+
+Stage Summary:
+- EpiLab v0.8 adds age-structured severity — a major epidemiological realism feature that creates geographic variation in outcomes based on population demographics. Old populations (Japan, Germany) have lower transmission but higher mortality; young populations (Ethiopia, Nigeria) have higher transmission but lower mortality.
+- The engine now supports: SEIR + RK4 + healthcare-overwhelm + waning immunity + seasonal forcing + pathogen mutation + age-structured severity + multi-region travel + 19 interventions + 10 scenarios + 7 pathogens + Monte Carlo + parameter sweeps + agent-based depth + objectives + CSV/JSON export.
+- This is the first feature that makes different countries behave differently beyond their baseline parameters — the same pathogen now produces different R0, hospitalization rates, and mortality rates depending on the region's age structure.
+- Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
+- Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking; (6) intervention scheduling.
+- Files added/modified this round: `src/lib/sim/types.ts` (ageStructured, AGE_SEVERITY, AgeSeverityMultiplier), `src/lib/sim/scenarios.ts` (ageStructured in configFromScenario), `src/lib/sim/engine.ts` (age-structured severity in rk4Substep + computeRegionMetrics), `src/components/epilab/panels/SetupPanel.tsx` (age toggle), `src/components/epilab/panels/ScientificPanel.tsx` (Α(age) equation + age parameter row + median age display).

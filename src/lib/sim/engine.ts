@@ -219,14 +219,32 @@ export class SimulationEngine {
     for (const r of REGIONS) {
       const s = this.states.get(r.id)!
       const N = r.population
-      const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult
+      // Age-structured severity: if enabled, adjust hospRate and mortRate based on region's median age.
+      // Higher median age → more elderly → higher hospitalization and mortality rates.
+      let effHospRate = hospRate
+      let effMortRate = mortRate
+      let ageContactMult = 1
+      if (cfg.ageStructured) {
+        // Derive age distribution from medianAge.
+        // medianAge 20 → young population: 35% children, 55% adults, 10% elderly
+        // medianAge 40 → old population: 20% children, 50% adults, 30% elderly
+        const elderlyFrac = Math.max(0.05, Math.min(0.45, (r.medianAge - 15) / 60))
+        const childrenFrac = Math.max(0.15, Math.min(0.40, 0.40 - (r.medianAge - 20) / 80))
+        const adultFrac = 1 - elderlyFrac - childrenFrac
+        // Weighted average of severity multipliers
+        effHospRate = hospRate * (childrenFrac * 0.3 + adultFrac * 1.0 + elderlyFrac * 2.5)
+        effMortRate = mortRate * (childrenFrac * 0.1 + adultFrac * 1.0 + elderlyFrac * 5.0)
+        // Children have more contacts (school), elderly fewer
+        ageContactMult = childrenFrac * 1.3 + adultFrac * 1.0 + elderlyFrac * 0.6
+      }
+      const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult * ageContactMult
       // Healthcare capacity with multiplier from any healthcare_expansion intervention.
       const capacity = (r.bedsPer1000 / 1000) * N * levers.hospitalCapacityMult
       // Overwhelm multiplier: 1.0 at-or-below capacity, rises linearly above.
       // At 2× capacity → mortRate × ~3 (slope = 2 per unit over capacity).
       const util = capacity > 0 ? s.H / capacity : 0
       const overwhelmMult = util > 1 ? 1 + (util - 1) * 2 : 1
-      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate, mortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate, overwhelmMult, waningRate, gammaMult: levers.gammaMult, susceptibilityMult: levers.susceptibilityMult }
+      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate: effHospRate, mortRate: effMortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate, overwhelmMult, waningRate, gammaMult: levers.gammaMult, susceptibilityMult: levers.susceptibilityMult }
       // Current state (read-only copy).
       const cur = { S: s.S, E: s.E, Isy: s.I_sympt, Ias: s.I_asympt, H: s.H, R: s.R, D: s.D, V: s.V }
       // RK4
@@ -576,10 +594,16 @@ export class SimulationEngine {
     const seasonalMult = seasonalAmp !== 0
       ? 1 + seasonalAmp * Math.cos(2 * Math.PI * (this.day - seasonalPhase) / 365)
       : 1
-    // Effective beta includes seasonal forcing and intervention reductions.
-    // For R0, we use the baseline gamma (not antiviral-adjusted) because R0
-    // represents the intrinsic transmissibility, not the treatment-adjusted one.
-    const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult
+    // Age-structured contact multiplier (must match rk4Substep)
+    let ageContactMult = 1
+    if (this.config.ageStructured) {
+      const elderlyFrac = Math.max(0.05, Math.min(0.45, (r.medianAge - 15) / 60))
+      const childrenFrac = Math.max(0.15, Math.min(0.40, 0.40 - (r.medianAge - 20) / 80))
+      const adultFrac = 1 - elderlyFrac - childrenFrac
+      ageContactMult = childrenFrac * 1.3 + adultFrac * 1.0 + elderlyFrac * 0.6
+    }
+    // Effective beta includes seasonal forcing, intervention reductions, and age-structured contacts.
+    const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult * ageContactMult
     const infectiousPool = s.I_sympt + p.asymptomaticRelativeInfectiousness * s.I_asympt
     const effInfectious = infectiousPool * (1 - levers.isolation)
     const R0 = betaEff / gamma
