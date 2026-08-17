@@ -16,6 +16,15 @@ import type {
 
 export type Speed = 0 | 0.5 | 1 | 5 | 25 | 100
 
+interface BaselineData {
+  incidenceHistory: Array<{ day: number; value: number }>
+  prevalenceHistory: Array<{ day: number; value: number }>
+  totalCases: number
+  totalDeaths: number
+  peakInfections: number
+  peakDay: number
+}
+
 interface EpiLabState {
   // ─── Setup ───────────────────────────────────────────────────────────
   scenario: Scenario
@@ -38,6 +47,7 @@ interface EpiLabState {
   setupOpen: boolean
   interventionsOpen: boolean
   activeRightPanel: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo' | 'agents'
+  baseline: BaselineData | null  // no-intervention baseline for comparison overlay
 
   // ─── Actions ──────────────────────────────────────────────────────────
   setScenario: (id: string) => void
@@ -64,6 +74,8 @@ interface EpiLabState {
   setRunning: (b: boolean) => void
   setSpeed: (s: Speed) => void
   tick: (dtMs: number) => void   // advances simulation by elapsed real time
+  computeBaseline: () => void   // runs a no-intervention baseline for comparison
+  clearBaseline: () => void
 
   selectRegion: (id: string | null) => void
   selectTravelEdge: (e: { fromId: string; toId: string } | null) => void
@@ -91,6 +103,7 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
   lastSnapshotAt: 0,
   selectedRegionId: null,
   selectedTravelEdge: null,
+  baseline: null,
   whyOpen: false,
   scientificOpen: false,
   experimentsOpen: false,
@@ -270,6 +283,27 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
     const eng = get().engine
     if (eng) set({ snapshot: eng.snapshot() })
   },
+
+  computeBaseline: () => {
+    const { config, scenario } = get()
+    // Run a no-intervention baseline with the same config
+    const baselineConfig = { ...config }
+    const baselineEng = new SimulationEngine(baselineConfig, [])
+    baselineEng.run(baselineConfig.maxDays)
+    const snap = baselineEng.snapshot()
+    set({
+      baseline: {
+        incidenceHistory: snap.incidenceHistory,
+        prevalenceHistory: snap.prevalenceHistory,
+        totalCases: snap.global.totalCases,
+        totalDeaths: snap.global.totalDeaths,
+        peakInfections: snap.global.peakInfections,
+        peakDay: snap.global.peakDay,
+      },
+    })
+  },
+
+  clearBaseline: () => set({ baseline: null }),
 }))
 
 // Re-export useful data for components.

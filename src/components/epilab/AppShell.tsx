@@ -187,7 +187,7 @@ function Footer() {
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[10px] text-muted-foreground">
       <div className="flex items-center gap-3">
-        <span className="font-mono uppercase tracking-wider">EpiLab v1.0</span>
+        <span className="font-mono uppercase tracking-wider">EpiLab v1.1</span>
         <span className="hidden sm:inline">·</span>
         <span className="hidden sm:inline">A scientific epidemiology sandbox. <span className="text-amber-300/80">Not a real-world forecasting system.</span></span>
       </div>

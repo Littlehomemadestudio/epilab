@@ -22,6 +22,9 @@ const EVENT_META: Record<EventType, { color: string; label: string }> = {
 
 export function Timeline() {
   const snapshot = useEpiLab((s) => s.snapshot)
+  const baseline = useEpiLab((s) => s.baseline)
+  const computeBaseline = useEpiLab((s) => s.computeBaseline)
+  const clearBaseline = useEpiLab((s) => s.clearBaseline)
   const maxDays = snapshot?.config.maxDays ?? 365
   const events = snapshot?.events ?? []
   const day = snapshot?.global.day ?? 0
@@ -33,8 +36,14 @@ export function Timeline() {
 
   // Build simple SVG-ish sparkline for incidence (max-scaled).
   const maxInc = Math.max(1, ...incidenceHistory.map((p) => p.value))
+  const baselineMaxInc = baseline ? Math.max(1, ...baseline.incidenceHistory.map((p) => p.value)) : 0
+  const globalMaxInc = Math.max(maxInc, baselineMaxInc)
   const incPath = incidenceHistory.length > 1
-    ? incidenceHistory.map((p, i) => `${i === 0 ? 'M' : 'L'}${(p.day / maxDays) * 100},${100 - (p.value / maxInc) * 90}`).join(' ')
+    ? incidenceHistory.map((p, i) => `${i === 0 ? 'M' : 'L'}${(p.day / maxDays) * 100},${100 - (p.value / globalMaxInc) * 90}`).join(' ')
+    : ''
+  // Baseline incidence path (dashed, lighter)
+  const baselineIncPath = baseline && baseline.incidenceHistory.length > 1
+    ? baseline.incidenceHistory.map((p, i) => `${i === 0 ? 'M' : 'L'}${(p.day / maxDays) * 100},${100 - (p.value / globalMaxInc) * 90}`).join(' ')
     : ''
   // Rt=1 reference line.
   const rtMax = Math.max(1.5, ...RtHistory.map((p) => p.value))
@@ -65,8 +74,26 @@ export function Timeline() {
         </div>
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-3 bg-sky-400" />Incidence</span>
+          {baseline && <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-3 border-t border-dashed border-slate-400" />Baseline</span>}
           <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-3 bg-rose-400" />R_t</span>
           <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-3 bg-dashed border-t border-dashed border-emerald-500" />R_t = 1</span>
+          {snapshot && !baseline && (
+            <button
+              onClick={() => computeBaseline()}
+              className="ml-1 rounded-sm border border-border px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+              title="Run a no-intervention baseline and overlay its incidence curve"
+            >
+              + Baseline
+            </button>
+          )}
+          {baseline && (
+            <button
+              onClick={() => clearBaseline()}
+              className="ml-1 rounded-sm border border-border px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              ✕ Baseline
+            </button>
+          )}
           <span className="hidden md:inline text-muted-foreground/50">⌨ Space=play · →=step · 1-5=speed</span>
         </div>
       </div>
@@ -81,6 +108,14 @@ export function Timeline() {
             {/* Rt = 1 reference */}
             {rtPath && (
               <line x1="0" y1={rtOneY} x2="100" y2={rtOneY} stroke="rgba(16,185,129,0.5)" strokeWidth="0.3" strokeDasharray="2,1" />
+            )}
+            {/* Baseline incidence (dashed, behind current) */}
+            {baselineIncPath && (
+              <path d={baselineIncPath} fill="none" stroke="rgba(148,163,184,0.5)" strokeWidth="0.4" strokeDasharray="2,1.5" vectorEffect="non-scaling-stroke" />
+            )}
+            {/* Baseline incidence area */}
+            {baselineIncPath && baseline && (
+              <path d={`${baselineIncPath} L${dayToX(baseline.peakDay)},100 L0,100 Z`} fill="rgba(148,163,184,0.06)" stroke="none" />
             )}
             {/* Incidence area */}
             {incPath && (

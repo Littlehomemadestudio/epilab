@@ -10,6 +10,7 @@ import { Plus, Trash2, Play, AlertTriangle, Coins, Ban, CalendarClock } from 'lu
 import type { Intervention } from '@/lib/sim/types'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { INTERVENTION_BUNDLES } from '@/lib/sim/bundles'
 
 export function InterventionsPanel() {
   const pending = useEpiLab((s) => s.pendingInterventions)
@@ -20,6 +21,14 @@ export function InterventionsPanel() {
   const activate = useEpiLab((s) => s.activateArmedIntervention)
   const running = useEpiLab((s) => s.running)
   const day = snapshot?.global.day ?? 0
+  const setPendingInterventions = useEpiLab.setState
+
+  const applyBundle = (bundleId: string) => {
+    const bundle = INTERVENTION_BUNDLES.find(b => b.id === bundleId)
+    if (!bundle) return
+    const newIvs = bundle.interventions()
+    setPendingInterventions((s: any) => ({ pendingInterventions: [...s.pendingInterventions, ...newIvs] }))
+  }
 
   return (
     <div className="flex h-full flex-col bg-card text-sm">
@@ -30,9 +39,30 @@ export function InterventionsPanel() {
 
       <ScrollArea className="flex-1">
         <div className="space-y-2 p-3">
-          {/* Available interventions */}
+          {/* Strategy bundles */}
           <div>
-            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">Add intervention</div>
+            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">Strategy bundles</div>
+            <div className="grid grid-cols-1 gap-1">
+              {INTERVENTION_BUNDLES.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => applyBundle(b.id)}
+                  className="flex items-start gap-2 rounded-sm border border-border px-2 py-1.5 text-left text-[11px] hover:border-primary/40 hover:bg-accent"
+                  title={b.description}
+                >
+                  <span className="text-sm shrink-0">{b.icon}</span>
+                  <div className="flex-1">
+                    <div className={cn('font-medium', b.color)}>{b.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{b.description}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Individual interventions */}
+          <div className="border-t border-border pt-2">
+            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">Add individual intervention</div>
             <div className="grid grid-cols-2 gap-1">
               {INTERVENTION_PRESETS.map((p) => (
                 <button
