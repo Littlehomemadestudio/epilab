@@ -132,22 +132,27 @@ export class SimulationEngine {
    *   rising linearly above). Captures healthcare-saturation mortality amplification.
    * waningRate: rate at which recovered individuals lose immunity (1/immunityDays).
    *   Vaccinated (V) does not wane within a single run for simplicity.
+   * gammaMult: antiviral multiplier on infectious period (1 = no effect, <1 = shorter).
+   * susceptibilityMult: prophylaxis multiplier on susceptibility (1 = no effect, <1 = less susceptible).
    */
   private deriv(
     s: { S: number; E: number; Isy: number; Ias: number; H: number; R: number; D: number; V: number },
     N: number,
-    p: { betaEff: number; gamma: number; sigma: number; asympFrac: number; asympRel: number; hospRate: number; mortRate: number; hospLeave: number; isolationFrac: number; vaccRate: number; overwhelmMult: number; waningRate: number }
+    p: { betaEff: number; gamma: number; sigma: number; asympFrac: number; asympRel: number; hospRate: number; mortRate: number; hospLeave: number; isolationFrac: number; vaccRate: number; overwhelmMult: number; waningRate: number; gammaMult: number; susceptibilityMult: number }
   ): { d: { S: number; E: number; Isy: number; Ias: number; H: number; R: number; D: number; V: number }; newInf: number; newHosp: number; newDeaths: number } {
     const infectiousPool = s.Isy + p.asympRel * s.Ias
     const effInfectious = infectiousPool * (1 - p.isolationFrac)
     const foi = p.betaEff * effInfectious / N
-    const newInfections = foi * s.S
+    // Prophylaxis reduces susceptibility (effectively reduces new infections)
+    const newInfections = foi * s.S * p.susceptibilityMult
     const newFromE_symp = p.sigma * s.E * (1 - p.asympFrac)
     const newFromE_asymp = p.sigma * s.E * p.asympFrac
-    const sympOut = p.gamma * s.Isy  // total symptomatic outflow
+    // Antiviral treatment shortens infectious period (gamma * gammaMult)
+    const effGamma = p.gamma * p.gammaMult
+    const sympOut = effGamma * s.Isy  // total symptomatic outflow
     const sympToH = sympOut * p.hospRate
     const sympToR = sympOut * (1 - p.hospRate)
-    const asympOut = p.gamma * s.Ias
+    const asympOut = effGamma * s.Ias
     const hospOut = p.hospLeave * s.H
     // Mortality amplified by healthcare overwhelm.
     const effMortRate = Math.min(1, p.mortRate * p.overwhelmMult)
@@ -221,7 +226,7 @@ export class SimulationEngine {
       // At 2× capacity → mortRate × ~3 (slope = 2 per unit over capacity).
       const util = capacity > 0 ? s.H / capacity : 0
       const overwhelmMult = util > 1 ? 1 + (util - 1) * 2 : 1
-      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate, mortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate, overwhelmMult, waningRate }
+      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate, mortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate, overwhelmMult, waningRate, gammaMult: levers.gammaMult, susceptibilityMult: levers.susceptibilityMult }
       // Current state (read-only copy).
       const cur = { S: s.S, E: s.E, Isy: s.I_sympt, Ias: s.I_asympt, H: s.H, R: s.R, D: s.D, V: s.V }
       // RK4
@@ -305,13 +310,21 @@ export class SimulationEngine {
     const p = this.config.pathogen
     if (p.mutationRate <= 0) return
 
-    // Stochastic check: does a new variant emerge today?
-    if (this.rng.next() < p.mutationRate) {
+    // In deterministic mode, use a deterministic schedule instead of RNG
+    // to ensure reproducibility regardless of intervention timing.
+    const shouldMutate = this.config.stochastic
+      ? this.rng.next() < p.mutationRate
+      : (this.day > 0 && this.day % Math.round(1 / p.mutationRate) === 0)
+
+    if (shouldMutate) {
       const variantId = `v${this.nextVariantId++}`
       const variantNum = this.variants.length + 1
       const variantName = `Variant ${variantNum}`
-      // Mutate β: randomly increase or decrease by mutationMagnitude
-      const direction = this.rng.next() < 0.7 ? 1 : -1  // 70% chance of increased transmissibility
+      // Mutate β: in deterministic mode, always increase (evolution favors transmissibility).
+      // In stochastic mode, 70% chance of increase, 30% decrease.
+      const direction = this.config.stochastic
+        ? (this.rng.next() < 0.7 ? 1 : -1)
+        : 1  // deterministic: always increase (modeling evolutionary pressure)
       const betaChange = direction * p.mutationMagnitude
       const newBeta = p.beta * (1 + betaChange)
       // Immune escape: move a fraction of immune (R+V) back to S
@@ -563,13 +576,16 @@ export class SimulationEngine {
     const seasonalMult = seasonalAmp !== 0
       ? 1 + seasonalAmp * Math.cos(2 * Math.PI * (this.day - seasonalPhase) / 365)
       : 1
+    // Effective beta includes seasonal forcing and intervention reductions.
+    // For R0, we use the baseline gamma (not antiviral-adjusted) because R0
+    // represents the intrinsic transmissibility, not the treatment-adjusted one.
     const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult
     const infectiousPool = s.I_sympt + p.asymptomaticRelativeInfectiousness * s.I_asympt
     const effInfectious = infectiousPool * (1 - levers.isolation)
     const R0 = betaEff / gamma
-    // Rt = R0 * (S/N) — standard formula assuming homogeneous mixing.
+    // Rt = R0 * (S/N) * susceptibilityMult — prophylaxis reduces effective susceptibility.
     const susceptibleFraction = N > 0 ? s.S / N : 0
-    const Rt = R0 * susceptibleFraction
+    const Rt = R0 * susceptibleFraction * levers.susceptibilityMult
     const capacity = (r.bedsPer1000 / 1000) * N * levers.hospitalCapacityMult
     return {
       regionId: id,

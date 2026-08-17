@@ -134,6 +134,8 @@ export type InterventionType =
   | 'border_screening'
   | 'vector_control'
   | 'water_treatment'
+  | 'antiviral_treatment'
+  | 'prophylaxis'
 
 export interface Intervention {
   id: string

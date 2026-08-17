@@ -24,6 +24,8 @@ export interface InterventionPreset {
     | 'vaccination'   // moves S → V (immune)
     | 'hospital_capacity' // increases beds
     | 'detection'     // improves case finding
+    | 'gamma'         // reduces infectious period (antiviral treatment)
+    | 'susceptibility' // reduces susceptibility (prophylaxis)
 }
 
 export const INTERVENTION_PRESETS: InterventionPreset[] = [
@@ -231,6 +233,30 @@ export const INTERVENTION_PRESETS: InterventionPreset[] = [
     socialDisruption: 2,
     lever: 'beta',
   },
+  {
+    type: 'antiviral_treatment',
+    label: 'Antiviral Treatment',
+    description: 'Administer antiviral drugs to infected patients. Reduces viral load and transmission probability. Must be given early in infection to be effective. Moderate effect on transmission.',
+    defaultCoverage: 0.5,
+    defaultEffectiveness: 0.50,
+    defaultImplementationDelay: 3,
+    defaultCompliance: 0.70,
+    costPerDay: 15,
+    socialDisruption: 2,
+    lever: 'beta',  // reduces transmission probability (viral load reduction)
+  },
+  {
+    type: 'prophylaxis',
+    label: 'Pre-Exposure Prophylaxis',
+    description: 'Administer preventive medication to high-risk individuals before exposure. Provides temporary partial protection, reducing susceptibility. Most effective for healthcare workers and vulnerable populations.',
+    defaultCoverage: 0.5,
+    defaultEffectiveness: 0.65,
+    defaultImplementationDelay: 5,
+    defaultCompliance: 0.65,
+    costPerDay: 12,
+    socialDisruption: 1,
+    lever: 'susceptibility',
+  },
 ]
 
 export function presetByType(type: InterventionType): InterventionPreset {
@@ -271,6 +297,8 @@ export function leverReductions(interventions: Intervention[], day: number): {
   vaccinationRate: number  // people per day fraction of susceptible
   hospitalCapacityMult: number
   detection: number
+  gammaMult: number       // antiviral: infectious period multiplier (1 = no effect, <1 = shorter)
+  susceptibilityMult: number  // prophylaxis: susceptibility multiplier (1 = no effect, <1 = less susceptible)
   costPerDay: number
   socialDisruption: number
 } {
@@ -281,6 +309,8 @@ export function leverReductions(interventions: Intervention[], day: number): {
   let vaccinationRate = 0
   let hospitalCapacityMult = 1
   let detectionBoost = 0
+  let gammaMult = 1        // 1 = no effect; antivirals reduce this (e.g. 0.7 = 30% shorter infectious period)
+  let susceptibilityMult = 1  // 1 = no effect; prophylaxis reduces this
   let costPerDay = 0
   let socialDisruption = 0
 
@@ -320,6 +350,15 @@ export function leverReductions(interventions: Intervention[], day: number): {
       case 'detection':
         detectionBoost = Math.min(0.9, detectionBoost + strength * 0.5)
         break
+      case 'gamma':
+        // Antiviral: reduces infectious period multiplicatively.
+        // strength=0.3 → gammaMult = 1 - 0.3 = 0.7 (30% shorter infectious period)
+        gammaMult = Math.min(gammaMult, 1 - strength)
+        break
+      case 'susceptibility':
+        // Prophylaxis: reduces susceptibility multiplicatively.
+        susceptibilityMult = Math.min(susceptibilityMult, 1 - strength)
+        break
     }
   }
   return {
@@ -330,6 +369,8 @@ export function leverReductions(interventions: Intervention[], day: number): {
     vaccinationRate,
     hospitalCapacityMult,
     detection: detectionBoost,
+    gammaMult,
+    susceptibilityMult,
     costPerDay,
     socialDisruption,
   }
