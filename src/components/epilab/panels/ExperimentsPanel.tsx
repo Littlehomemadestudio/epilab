@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Beaker, Copy, Trash2, Play, Save, Scale, GitCompare } from 'lucide-react'
+import { Beaker, Copy, Trash2, Play, Save, Scale, GitCompare, FileJson } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ExperimentRecord, ExperimentSummary, SimulationConfig, Intervention } from '@/lib/sim/types'
 import { SimulationEngine } from '@/lib/sim/engine'
+import { experimentToJSON, downloadFile, sanitizeFilename } from '@/lib/sim/export'
 
 function fmt(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1e9).toFixed(2)}B`
@@ -100,6 +101,47 @@ export function ExperimentsPanel() {
     refresh()
   }
 
+  const exportJSON = async (id: string) => {
+    const r = await fetch(`/api/experiments/${id}`)
+    const j = await r.json()
+    const rec: ExperimentRecord = j.experiment
+    const json = experimentToJSON(rec)
+    downloadFile(`epilab-${sanitizeFilename(rec.name)}.json`, json, 'application/json')
+  }
+
+  const exportCurrentJSON = () => {
+    if (!snapshot) return
+    const json = experimentToJSON({
+      id: 'current-run',
+      name: `${scenario.name} — Day ${snapshot.day}`,
+      description: 'Live export from current simulation',
+      scenarioId: scenario.id,
+      config,
+      interventions: pendingInterventions,
+      summary: {
+        totalCases: snapshot.global.totalCases,
+        totalDeaths: snapshot.global.totalDeaths,
+        peakInfections: snapshot.global.peakInfections,
+        peakDay: snapshot.global.peakDay,
+        finalRt: snapshot.global.RtGlobal,
+        outbreakDuration: snapshot.day,
+        infectedRegions: snapshot.global.activeRegions,
+        interventionCost: snapshot.interventions.reduce((s, iv) => {
+          const elapsed = iv.activatedOnDay !== undefined ? Math.max(0, snapshot.day - iv.activatedOnDay) : 0
+          return s + iv.cost * iv.coverage * elapsed
+        }, 0),
+      },
+      durationDays: snapshot.day,
+      softwareVersion: SimulationEngine.SOFTWARE_VERSION,
+      createdAt: new Date().toISOString(),
+      rtHistory: snapshot.RtHistory,
+      incidenceHistory: snapshot.incidenceHistory,
+      prevalenceHistory: snapshot.prevalenceHistory,
+      deathsHistory: snapshot.deathsHistory,
+    })
+    downloadFile(`epilab-current-${sanitizeFilename(scenario.name)}.json`, json, 'application/json')
+  }
+
   const remove = async (id: string) => {
     await fetch(`/api/experiments/${id}`, { method: 'DELETE' })
     refresh()
@@ -158,9 +200,14 @@ export function ExperimentsPanel() {
           <Beaker className="h-4 w-4 text-amber-300" />
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Experiments</span>
         </div>
-        <Button size="sm" variant="default" className="h-7 text-[11px]" disabled={!snapshot} onClick={() => setSaveOpen(true)}>
-          <Save className="mr-1 h-3 w-3" /> Save current
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={!snapshot} onClick={exportCurrentJSON} title="Export current run as JSON">
+            <FileJson className="mr-1 h-3 w-3" /> Export
+          </Button>
+          <Button size="sm" variant="default" className="h-7 text-[11px]" disabled={!snapshot} onClick={() => setSaveOpen(true)}>
+            <Save className="mr-1 h-3 w-3" /> Save
+          </Button>
+        </div>
       </div>
 
       <ScrollArea className="flex-1">
@@ -197,6 +244,7 @@ export function ExperimentsPanel() {
                 <div className="flex items-center gap-1">
                   <IconBtn title="Load config" onClick={() => load(e.id)}><Play className="h-3 w-3" /></IconBtn>
                   <IconBtn title="Run again" onClick={() => runAgain(e.id)}><Scale className="h-3 w-3" /></IconBtn>
+                  <IconBtn title="Export JSON" onClick={() => exportJSON(e.id)}><FileJson className="h-3 w-3" /></IconBtn>
                   <IconBtn title="Duplicate" onClick={() => duplicate(e.id)}><Copy className="h-3 w-3" /></IconBtn>
                   <IconBtn title="Delete" onClick={() => remove(e.id)}><Trash2 className="h-3 w-3" /></IconBtn>
                 </div>

@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { useEpiLab } from '@/lib/sim/store'
 import { TopBar } from './panels/TopBar'
+import { ObjectiveBar } from './panels/ObjectiveBar'
 import { Timeline } from './panels/Timeline'
 import { SetupPanel } from './panels/SetupPanel'
 import { InterventionsPanel } from './panels/InterventionsPanel'
@@ -12,6 +13,7 @@ import { ScientificPanel } from './panels/ScientificPanel'
 import { WhyPanel } from './panels/WhyPanel'
 import { ExperimentsPanel } from './panels/ExperimentsPanel'
 import { MonteCarloPanel } from './panels/MonteCarloPanel'
+import { AgentInspector } from './panels/AgentInspector'
 import { WorldMap, useResizeObserver } from './map/WorldMap'
 import { ScenarioIntro } from './ScenarioIntro'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -45,6 +47,7 @@ export function AppShell() {
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
       <ScenarioIntro />
       <TopBar />
+      <ObjectiveBar />
       <div className="min-h-0 flex-1">
         <PanelGroup direction="horizontal" autoSaveId="epilab-cols">
           {/* Left column — Setup + Interventions */}
@@ -92,45 +95,51 @@ export function AppShell() {
   )
 }
 
-function RightColumnSwitcher({ active }: { active: 'inspector' | 'why' | 'science' | 'experiments' }) {
+function RightColumnSwitcher({ active }: { active: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo' | 'agents' }) {
   // Subtle tab strip at the top of the right column for visual continuity.
   const setActive = useEpiLab((s) => s.setActiveRightPanel)
   const selectedId = useEpiLab((s) => s.selectedRegionId)
-  const tabs: { id: typeof active; label: string; accent?: boolean }[] = [
+  const tabs: { id: typeof active; label: string; accent?: boolean; accentColor?: 'amber' | 'fuchsia' | 'cyan' }[] = [
     { id: 'inspector', label: 'Inspect' },
-    { id: 'why', label: 'Why?' },
+    { id: 'why', label: 'Why?', accent: true, accentColor: 'amber' },
     { id: 'science', label: 'Science' },
-    { id: 'montecarlo', label: 'MC·Sweep', accent: true },
+    { id: 'montecarlo', label: 'MC·Sweep', accent: true, accentColor: 'fuchsia' },
+    { id: 'agents', label: 'Agents', accent: true, accentColor: 'cyan' },
     { id: 'experiments', label: 'Experiments' },
   ]
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center border-b border-border bg-muted/30">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActive(t.id)}
-            className={cn(
-              'flex-1 px-1.5 py-1.5 text-[9px] font-mono uppercase tracking-wider transition-colors',
-              active === t.id
-                ? t.accent
-                  ? 'border-b-2 border-fuchsia-400 text-fuchsia-300'
-                  : t.id === 'why'
-                    ? 'border-b-2 border-amber-400 text-amber-300'
+        {tabs.map((t) => {
+          const accentClass = t.accentColor === 'fuchsia' ? 'border-fuchsia-400 text-fuchsia-300'
+            : t.accentColor === 'cyan' ? 'border-cyan-400 text-cyan-300'
+            : 'border-amber-400 text-amber-300'
+          return (
+            <button
+              key={t.id}
+              onClick={() => setActive(t.id)}
+              className={cn(
+                'flex-1 px-1 py-1.5 text-[9px] font-mono uppercase tracking-wider transition-colors',
+                active === t.id
+                  ? t.accent
+                    ? `border-b-2 ${accentClass}`
                     : 'border-b-2 border-primary text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-              t.id === 'inspector' && !selectedId && 'opacity-50',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+                  : 'text-muted-foreground hover:text-foreground',
+                t.id === 'inspector' && !selectedId && 'opacity-50',
+                t.id === 'agents' && !selectedId && 'opacity-50',
+              )}
+            >
+              {t.label}
+            </button>
+          )
+        })}
       </div>
       <div className="min-h-0 flex-1">
         {active === 'inspector' && <RegionInspector />}
         {active === 'why' && <WhyPanel />}
         {active === 'science' && <ScientificPanel />}
         {active === 'montecarlo' && <MonteCarloPanel />}
+        {active === 'agents' && <AgentInspector />}
         {active === 'experiments' && <ExperimentsPanel />}
       </div>
     </div>

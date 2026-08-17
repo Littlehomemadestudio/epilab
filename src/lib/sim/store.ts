@@ -36,7 +36,7 @@ interface EpiLabState {
   experimentsOpen: boolean
   setupOpen: boolean
   interventionsOpen: boolean
-  activeRightPanel: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo'
+  activeRightPanel: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo' | 'agents'
 
   // ─── Actions ──────────────────────────────────────────────────────────
   setScenario: (id: string) => void
@@ -71,7 +71,7 @@ interface EpiLabState {
   toggleExperiments: (b?: boolean) => void
   toggleSetup: (b?: boolean) => void
   toggleInterventions: (b?: boolean) => void
-  setActiveRightPanel: (p: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo') => void
+  setActiveRightPanel: (p: 'inspector' | 'why' | 'science' | 'experiments' | 'montecarlo' | 'agents') => void
 
   ingestSnapshot: () => void  // pull a fresh snapshot from engine into state
 }
