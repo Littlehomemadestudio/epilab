@@ -8,7 +8,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   const row = await db.experiment.findUnique({ where: { id } })
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const record: ExperimentRecord = {
+  const record: ExperimentRecord & {
+    rtHistory?: Array<{ day: number; value: number }>
+    incidenceHistory?: Array<{ day: number; value: number }>
+    prevalenceHistory?: Array<{ day: number; value: number }>
+    deathsHistory?: Array<{ day: number; value: number }>
+  } = {
     id: row.id,
     name: row.name,
     description: row.description ?? undefined,
@@ -19,6 +24,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     durationDays: row.durationDays,
     softwareVersion: row.softwareVersion,
     createdAt: row.createdAt.toISOString(),
+    rtHistory: row.rtHistoryJson ? JSON.parse(row.rtHistoryJson) : undefined,
+    incidenceHistory: row.incidenceHistoryJson ? JSON.parse(row.incidenceHistoryJson) : undefined,
+    prevalenceHistory: row.prevalenceHistoryJson ? JSON.parse(row.prevalenceHistoryJson) : undefined,
+    deathsHistory: row.deathsHistoryJson ? JSON.parse(row.deathsHistoryJson) : undefined,
   }
   return NextResponse.json({ experiment: record })
 }

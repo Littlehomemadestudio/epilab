@@ -222,6 +222,26 @@ export function SetupPanel() {
               format={(v) => v.toFixed(0)}
               hint="Maximum days before auto-pause."
             />
+            <SliderParam
+              label="Seasonal forcing amplitude"
+              value={(config.seasonalAmplitude ?? 0) * 100}
+              min={0}
+              max={60}
+              step={5}
+              onChange={(v) => useEpiLab.setState((s) => ({ config: { ...s.config, seasonalAmplitude: v / 100 } }))}
+              format={(v) => `${v.toFixed(0)}%`}
+              hint="β swings ±this% over a 365-day cycle. 0 = no seasonality. 40% = strong winter/summer pattern."
+            />
+            <SliderParam
+              label="Seasonal phase (peak day)"
+              value={config.seasonalPhase ?? 0}
+              min={0}
+              max={365}
+              step={15}
+              onChange={(v) => useEpiLab.setState((s) => ({ config: { ...s.config, seasonalPhase: v } }))}
+              format={(v) => `d${v.toFixed(0)}`}
+              hint="Day of peak β. 0 = peak at start. ~180 = peak mid-year."
+            />
             <div className="flex items-center justify-between">
               <Label htmlFor="travel-toggle" className="text-xs">International travel</Label>
               <Switch id="travel-toggle" checked={config.enableTravel} onCheckedChange={setEnableTravel} />

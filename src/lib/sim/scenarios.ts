@@ -24,6 +24,10 @@ export interface Scenario {
   startingInterventions: () => Intervention[]
   /** Whether to expose advanced parameters in the setup UI. */
   advanced: boolean
+  /** Seasonal forcing amplitude (0 = none, 0.3 = ±30%). */
+  seasonalAmplitude?: number
+  /** Seasonal phase (days; 0 = peak at day 0, ~180 = peak in winter if day 0 = summer). */
+  seasonalPhase?: number
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -129,6 +133,47 @@ export const SCENARIOS: Scenario[] = [
     startingInterventions: () => [],
     advanced: true,
   },
+  {
+    id: 'seasonal-flu',
+    name: 'Seasonal Flu',
+    tagline: 'Winter is coming. Twice.',
+    description:
+      'A respiratory pathogen with strong seasonal forcing — β swings ±40% over the year, peaking in winter. Watch the wave structure: a summer lull followed by a winter surge. Vaccination timing matters enormously.',
+    objective: 'Compare two strategies: vaccinate before winter peak vs vaccinate during the peak. Which saves more lives?',
+    difficulty: 'standard',
+    pathogenId: 'seasonal-flu',
+    originRegionId: '826',
+    initialInfected: 50,
+    maxDays: 730,
+    enableTravel: true,
+    startingInterventions: () => [
+      createIntervention('vaccination', 'global'),
+    ],
+    advanced: true,
+    seasonalAmplitude: 0.4,
+    seasonalPhase: 0,  // peak at day 0 (winter)
+  },
+  {
+    id: 'multi-wave',
+    name: 'Multi-Wave Pandemic',
+    tagline: 'It receded. It returned.',
+    description:
+      'A novel pathogen with waning immunity (270-day immune duration) and moderate seasonality. The first wave infects a large fraction; immunity wanes; a second wave hits the now-susceptible population. Can you flatten both waves with limited vaccine doses?',
+    objective: 'Survive two waves. Keep total deaths under 500K while vaccinating less than 50% of the population.',
+    difficulty: 'advanced',
+    pathogenId: 'covid-like',
+    originRegionId: '076',
+    initialInfected: 20,
+    maxDays: 730,
+    enableTravel: true,
+    startingInterventions: () => [
+      createIntervention('vaccination', 'global', { coverage: 0.4 }),
+      createIntervention('targeted_vaccination', 'global'),
+    ],
+    advanced: true,
+    seasonalAmplitude: 0.25,
+    seasonalPhase: 90,
+  },
 ]
 
 export function scenarioById(id: string): Scenario {
@@ -150,5 +195,7 @@ export function configFromScenario(scenario: Scenario, overrides: Partial<Simula
     stochastic: overrides.stochastic ?? false,
     substepsPerDay: overrides.substepsPerDay ?? 4,
     scenarioId: scenario.id,
+    seasonalAmplitude: overrides.seasonalAmplitude ?? scenario.seasonalAmplitude ?? 0,
+    seasonalPhase: overrides.seasonalPhase ?? scenario.seasonalPhase ?? 0,
   }
 }

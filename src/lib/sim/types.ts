@@ -102,6 +102,7 @@ export interface TravelEdge {
 export type InterventionType =
   | 'vaccination'
   | 'targeted_vaccination'
+  | 'booster_vaccination'
   | 'testing'
   | 'contact_tracing'
   | 'isolation'
@@ -113,6 +114,7 @@ export type InterventionType =
   | 'masking'
   | 'healthcare_expansion'
   | 'public_campaign'
+  | 'border_screening'
 
 export interface Intervention {
   id: string
@@ -144,6 +146,10 @@ export interface SimulationConfig {
   stochastic: boolean
   substepsPerDay: number
   scenarioId: string
+  /** Seasonal forcing: β is multiplied by (1 + amplitude * cos(2π * (day - phase) / 365)).
+   *  Amplitude 0 = no seasonality. 0.3 = ±30% seasonal swing. Phase in days (0 = peak at day 0). */
+  seasonalAmplitude: number
+  seasonalPhase: number
 }
 
 // ─── Simulation events ──────────────────────────────────────────────────────
@@ -277,4 +283,5 @@ export interface SimulationSnapshot {
   RtHistory: Array<{ day: number; value: number }>
   incidenceHistory: Array<{ day: number; value: number }>
   prevalenceHistory: Array<{ day: number; value: number }>
+  deathsHistory: Array<{ day: number; value: number }>
 }

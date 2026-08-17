@@ -183,6 +183,30 @@ export const INTERVENTION_PRESETS: InterventionPreset[] = [
     socialDisruption: 2,
     lever: 'beta',
   },
+  {
+    type: 'booster_vaccination',
+    label: 'Booster Vaccination',
+    description: 'Additional vaccine dose to extend immunity in already-vaccinated or recovered individuals. Counteracts waning immunity in multi-wave scenarios.',
+    defaultCoverage: 0.5,
+    defaultEffectiveness: 0.85,
+    defaultImplementationDelay: 4,
+    defaultCompliance: 0.65,
+    costPerDay: 12,
+    socialDisruption: 4,
+    lever: 'vaccination',
+  },
+  {
+    type: 'border_screening',
+    label: 'Border Screening',
+    description: 'Screen arriving travelers for symptoms or via testing. Reduces (but does not eliminate) imported cases without halting travel.',
+    defaultCoverage: 0.7,
+    defaultEffectiveness: 0.55,
+    defaultImplementationDelay: 2,
+    defaultCompliance: 0.95,
+    costPerDay: 6,
+    socialDisruption: 8,
+    lever: 'mobility',
+  },
 ]
 
 export function presetByType(type: InterventionType): InterventionPreset {

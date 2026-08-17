@@ -40,6 +40,12 @@ model Experiment {
   configJson      String
   interventionsJson String
   summaryJson     String
+  // Downsampled time-series history for comparison overlays.
+  // Each is a JSON array of {day, value} points (e.g. every 5 days, capped at ~150 points).
+  rtHistoryJson       String?
+  incidenceHistoryJson String?
+  prevalenceHistoryJson String?
+  deathsHistoryJson   String?
   durationDays    Int
   softwareVersion String
   createdAt       DateTime @default(now())

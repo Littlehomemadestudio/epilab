@@ -49,8 +49,8 @@ export function ScientificPanel() {
               {cfg.model === 'SEIRD' && 'Full SEIR + Deaths as a separate compartment.'}
             </p>
             <div className="mt-2 rounded-sm bg-muted/40 p-2 font-mono text-[10px] text-foreground">
-              <div>dS/dt = -β·I_eff/N · S - ν·S + ω·R</div>
-              <div>dE/dt = β·I_eff/N · S − σ·E</div>
+              <div>dS/dt = -β_eff·I_eff/N · S - ν·S + ω·R</div>
+              <div>dE/dt = β_eff·I_eff/N · S − σ·E</div>
               <div>dI_symp/dt = σ·E·(1−a) − γ·I_symp</div>
               <div>dI_asymp/dt = σ·E·a − γ·I_asymp</div>
               <div>dH/dt = γ·I_symp·h − δ·H</div>
@@ -58,6 +58,8 @@ export function ScientificPanel() {
               <div>dD/dt = δ·H·μ·Ω</div>
               <div>dV/dt = ν·S (vaccination)</div>
               <div className="mt-1 border-t border-border/50 pt-1 text-[9px] text-muted-foreground">
+                β_eff = β · (1−β_red) · (1−contact_red) · Φ(t)<br />
+                Φ(t) = 1 + A·cos(2π·(t−φ)/365) (seasonal forcing; A=0 disables)<br />
                 Ω = 1 + max(0, H/C−1)·2 (healthcare-overwhelm mortality multiplier)<br />
                 ω = 1/immunityDays (waning immunity; 0 if lifelong)
               </div>
@@ -77,6 +79,8 @@ export function ScientificPanel() {
             <ParamRow k="δ (1/hospitalDays)" v={(1 / p.hospitalDays).toFixed(3)} hint={`1 / ${p.hospitalDays}d`} />
             <ParamRow k="ω (waning rate)" v={Number.isFinite(p.immunityDays) ? (1 / p.immunityDays).toFixed(5) : '0 (lifelong)'} hint={p.immunityDays === Infinity ? '∞ immunity' : `${p.immunityDays}d`} />
             <ParamRow k="Immunity duration" v={p.immunityDays === Infinity ? '∞ (lifelong)' : `${p.immunityDays}d`} />
+            <ParamRow k="A (seasonal amplitude)" v={(cfg.seasonalAmplitude ?? 0).toFixed(2)} hint={cfg.seasonalAmplitude ? `±${Math.round(cfg.seasonalAmplitude * 100)}% β swing` : 'no seasonality'} />
+            <ParamRow k="φ (seasonal phase)" v={`d${cfg.seasonalPhase ?? 0}`} hint="day of peak β" />
             {selectedRegion && regionMetrics && (
               <>
                 <div className="my-2 border-t border-border" />

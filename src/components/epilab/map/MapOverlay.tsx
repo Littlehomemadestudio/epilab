@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useEpiLab, REGIONS_BY_ID } from '@/lib/sim/store'
 import { REGIONS } from '@/lib/sim/regions'
-import { Activity, BedDouble, AlertTriangle, Globe2, Plane } from 'lucide-react'
+import { Activity, BedDouble, AlertTriangle, Globe2, Plane, Snowflake } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 function fmt(n: number): string {
@@ -158,6 +158,45 @@ export function MapOverlay() {
               : <span>Active — ~90 routes</span>
             }
           </div>
+        </div>
+      )}
+
+      {/* Seasonal forcing indicator */}
+      {(snapshot.config.seasonalAmplitude ?? 0) > 0 && (
+        <div className="pointer-events-auto rounded-sm border border-white/10 bg-black/70 p-2 text-[10px] backdrop-blur">
+          <div className="mb-0.5 flex items-center gap-1 font-mono uppercase tracking-wider text-white/50">
+            <Snowflake className="h-3 w-3" /> Seasonal forcing
+          </div>
+          <div className="text-white/80">
+            <span>±{Math.round((snapshot.config.seasonalAmplitude ?? 0) * 100)}% β swing</span>
+            <span className="ml-1 text-white/50">· peak d{snapshot.config.seasonalPhase ?? 0}</span>
+          </div>
+          {/* Mini seasonal wave indicator */}
+          <svg viewBox="0 0 100 12" preserveAspectRatio="none" className="mt-1 h-3 w-full">
+            <path
+              d={Array.from({ length: 50 }, (_, i) => {
+                const x = (i / 49) * 100
+                const day = (i / 49) * 365
+                const amp = snapshot.config.seasonalAmplitude ?? 0
+                const phase = snapshot.config.seasonalPhase ?? 0
+                const y = 6 - amp * 5 * Math.cos(2 * Math.PI * (day - phase) / 365)
+                return `${i === 0 ? 'M' : 'L'}${x},${y}`
+              }).join(' ')}
+              fill="none"
+              stroke="rgba(147,197,253,0.7)"
+              strokeWidth="0.6"
+              vectorEffect="non-scaling-stroke"
+            />
+            {/* Current position marker */}
+            {(() => {
+              const day = g.day % 365
+              const x = (day / 365) * 100
+              const amp = snapshot.config.seasonalAmplitude ?? 0
+              const phase = snapshot.config.seasonalPhase ?? 0
+              const y = 6 - amp * 5 * Math.cos(2 * Math.PI * (day - phase) / 365)
+              return <circle cx={x} cy={y} r="1" fill="rgb(251,191,36)" />
+            })()}
+          </svg>
         </div>
       )}
     </div>

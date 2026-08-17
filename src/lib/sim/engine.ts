@@ -47,6 +47,7 @@ export class SimulationEngine {
   private rtHistory: Array<{ day: number; value: number }> = []
   private incidenceHistory: Array<{ day: number; value: number }> = []
   private prevalenceHistory: Array<{ day: number; value: number }> = []
+  private deathsHistory: Array<{ day: number; value: number }> = []
   private peakInfections: number = 0
   private peakDay: number = 0
   private outbreakDetected: boolean = false
@@ -203,11 +204,17 @@ export class SimulationEngine {
     const hospLeave = 1 / p.hospitalDays
     const waningRate = Number.isFinite(p.immunityDays) && p.immunityDays > 0 ? 1 / p.immunityDays : 0
     const levers = leverReductions(this.interventions, this.day)
+    // Seasonal forcing on β (sinusoidal, period = 365 days).
+    const seasonalAmp = cfg.seasonalAmplitude ?? 0
+    const seasonalPhase = cfg.seasonalPhase ?? 0
+    const seasonalMult = seasonalAmp !== 0
+      ? 1 + seasonalAmp * Math.cos(2 * Math.PI * (this.day - seasonalPhase) / 365)
+      : 1
 
     for (const r of REGIONS) {
       const s = this.states.get(r.id)!
       const N = r.population
-      const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts)
+      const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult
       // Healthcare capacity with multiplier from any healthcare_expansion intervention.
       const capacity = (r.bedsPer1000 / 1000) * N * levers.hospitalCapacityMult
       // Overwhelm multiplier: 1.0 at-or-below capacity, rises linearly above.
@@ -482,10 +489,12 @@ export class SimulationEngine {
     this.rtHistory.push({ day: this.day, value: g.RtGlobal })
     this.incidenceHistory.push({ day: this.day, value: g.newInfections })
     this.prevalenceHistory.push({ day: this.day, value: g.infectious })
+    this.deathsHistory.push({ day: this.day, value: g.totalDeaths })
     if (this.rtHistory.length > 600) {
       this.rtHistory.shift()
       this.incidenceHistory.shift()
       this.prevalenceHistory.shift()
+      this.deathsHistory.shift()
     }
   }
 
@@ -498,7 +507,12 @@ export class SimulationEngine {
     const p = this.config.pathogen
     const gamma = 1 / p.infectiousDays
     const levers = leverReductions(this.interventions, this.day)
-    const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts)
+    const seasonalAmp = this.config.seasonalAmplitude ?? 0
+    const seasonalPhase = this.config.seasonalPhase ?? 0
+    const seasonalMult = seasonalAmp !== 0
+      ? 1 + seasonalAmp * Math.cos(2 * Math.PI * (this.day - seasonalPhase) / 365)
+      : 1
+    const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts) * seasonalMult
     const infectiousPool = s.I_sympt + p.asymptomaticRelativeInfectiousness * s.I_asympt
     const effInfectious = infectiousPool * (1 - levers.isolation)
     const R0 = betaEff / gamma
@@ -597,6 +611,7 @@ export class SimulationEngine {
       RtHistory: [...this.rtHistory],
       incidenceHistory: [...this.incidenceHistory],
       prevalenceHistory: [...this.prevalenceHistory],
+      deathsHistory: [...this.deathsHistory],
     }
   }
 

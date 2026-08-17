@@ -81,6 +81,10 @@ export function ExperimentsPanel() {
         summary,
         durationDays: snapshot.day,
         softwareVersion: SimulationEngine.SOFTWARE_VERSION,
+        rtHistory: snapshot.RtHistory,
+        incidenceHistory: snapshot.incidenceHistory,
+        prevalenceHistory: snapshot.prevalenceHistory,
+        deathsHistory: snapshot.deathsHistory,
       }),
     })
     if (res.ok) {
@@ -256,13 +260,50 @@ export function ExperimentsPanel() {
             </DialogDescription>
           </DialogHeader>
           {compareData && (
-            <div className="overflow-x-auto">
+            <div className="max-h-[70vh] overflow-y-auto">
+              {/* Overlaid time-series charts */}
+              <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+                <OverlayChart
+                  title="Daily incidence"
+                  experiments={compareData}
+                  seriesKey="incidenceHistory"
+                  color="rgb(56,189,248)"
+                  fmt={fmt}
+                />
+                <OverlayChart
+                  title="Active infections"
+                  experiments={compareData}
+                  seriesKey="prevalenceHistory"
+                  color="rgb(244,63,94)"
+                  fmt={fmt}
+                />
+                <OverlayChart
+                  title="R_t"
+                  experiments={compareData}
+                  seriesKey="rtHistory"
+                  color="rgb(168,85,247)"
+                  fmt={(v) => v.toFixed(2)}
+                  refLine={1}
+                />
+                <OverlayChart
+                  title="Cumulative deaths"
+                  experiments={compareData}
+                  seriesKey="deathsHistory"
+                  color="rgb(239,68,68)"
+                  fmt={fmt}
+                />
+              </div>
+
+              {/* Summary table */}
               <table className="w-full text-[11px]">
                 <thead>
                   <tr className="border-b border-border">
                     <th className="px-2 py-1.5 text-left font-mono uppercase tracking-wider text-muted-foreground">Metric</th>
-                    {compareData.map((e) => (
-                      <th key={e.id} className="px-2 py-1.5 text-left text-foreground">{e.name}</th>
+                    {compareData.map((e, i) => (
+                      <th key={e.id} className="px-2 py-1.5 text-left text-foreground">
+                        <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: COMPARE_COLORS[i % COMPARE_COLORS.length] }} />
+                        {e.name}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -317,5 +358,104 @@ function CompareRow({ label, data, get }: { label: string; data: ExperimentRecor
         <td key={e.id} className="px-2 py-1.5 font-mono text-foreground">{get(e)}</td>
       ))}
     </tr>
+  )
+}
+
+const COMPARE_COLORS = [
+  'rgb(56,189,248)',   // sky
+  'rgb(244,63,94)',    // rose
+  'rgb(168,85,247)',   // purple
+  'rgb(34,197,94)',    // emerald
+  'rgb(251,191,36)',   // amber
+  'rgb(236,72,153)',   // pink
+  'rgb(20,184,166)',   // teal
+  'rgb(99,102,241)',   // indigo
+]
+
+/**
+ * Overlay chart for comparing time-series from multiple experiments.
+ * Each experiment gets a distinct colored line.
+ */
+function OverlayChart({
+  title,
+  experiments,
+  seriesKey,
+  fmt: fmtFn,
+  refLine,
+}: {
+  title: string
+  experiments: ExperimentRecord[]
+  seriesKey: 'rtHistory' | 'incidenceHistory' | 'prevalenceHistory' | 'deathsHistory'
+  color: string
+  fmt: (v: number) => string
+  refLine?: number
+}) {
+  // Compute global max day and max value across all experiments.
+  let maxDay = 0
+  let maxVal = 0
+  for (const e of experiments) {
+    const series = (e as any)[seriesKey] as Array<{ day: number; value: number }> | undefined
+    if (!series) continue
+    for (const p of series) {
+      if (p.day > maxDay) maxDay = p.day
+      if (p.value > maxVal) maxVal = p.value
+    }
+  }
+  if (maxVal === 0) maxVal = 1
+  if (maxDay === 0) maxDay = 1
+
+  return (
+    <div className="rounded-sm border border-border bg-background p-2">
+      <div className="flex items-center justify-between text-[10px]">
+        <span className="font-mono uppercase tracking-wider text-muted-foreground">{title}</span>
+        <span className="font-mono text-foreground">peak {fmtFn(maxVal)}</span>
+      </div>
+      <div className="relative mt-1 h-28">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          {/* Grid lines */}
+          <line x1="0" y1="25" x2="100" y2="25" stroke="rgba(255,255,255,0.05)" strokeWidth="0.2" />
+          <line x1="0" y1="50" x2="100" y2="50" stroke="rgba(255,255,255,0.05)" strokeWidth="0.2" />
+          <line x1="0" y1="75" x2="100" y2="75" stroke="rgba(255,255,255,0.05)" strokeWidth="0.2" />
+          {/* Reference line (e.g. R_t = 1) */}
+          {refLine !== undefined && (
+            <line
+              x1="0"
+              y1={100 - (refLine / maxVal) * 100}
+              x2="100"
+              y2={100 - (refLine / maxVal) * 100}
+              stroke="rgba(16,185,129,0.5)"
+              strokeWidth="0.3"
+              strokeDasharray="2,1"
+            />
+          )}
+          {/* One path per experiment */}
+          {experiments.map((e, i) => {
+            const series = (e as any)[seriesKey] as Array<{ day: number; value: number }> | undefined
+            if (!series || series.length < 2) return null
+            const color = COMPARE_COLORS[i % COMPARE_COLORS.length]
+            const path = series.map((p, j) => {
+              const x = (p.day / maxDay) * 100
+              const y = 100 - (p.value / maxVal) * 95
+              return `${j === 0 ? 'M' : 'L'}${x},${y}`
+            }).join(' ')
+            return (
+              <path
+                key={e.id}
+                d={path}
+                fill="none"
+                stroke={color}
+                strokeWidth="0.8"
+                vectorEffect="non-scaling-stroke"
+                opacity={0.9}
+              />
+            )
+          })}
+        </svg>
+      </div>
+      <div className="mt-0.5 flex justify-between text-[9px] font-mono text-muted-foreground">
+        <span>d0</span>
+        <span>d{maxDay}</span>
+      </div>
+    </div>
   )
 }
