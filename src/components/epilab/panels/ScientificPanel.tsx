@@ -49,14 +49,18 @@ export function ScientificPanel() {
               {cfg.model === 'SEIRD' && 'Full SEIR + Deaths as a separate compartment.'}
             </p>
             <div className="mt-2 rounded-sm bg-muted/40 p-2 font-mono text-[10px] text-foreground">
-              <div>dS/dt = -β·I_eff/N · S</div>
+              <div>dS/dt = -β·I_eff/N · S - ν·S + ω·R</div>
               <div>dE/dt = β·I_eff/N · S − σ·E</div>
               <div>dI_symp/dt = σ·E·(1−a) − γ·I_symp</div>
               <div>dI_asymp/dt = σ·E·a − γ·I_asymp</div>
               <div>dH/dt = γ·I_symp·h − δ·H</div>
-              <div>dR/dt = γ·I_symp·(1−h) + γ·I_asymp + δ·H·(1−μ)</div>
-              <div>dD/dt = δ·H·μ</div>
+              <div>dR/dt = γ·I_symp·(1−h) + γ·I_asymp + δ·H·(1−μ·Ω) − ω·R</div>
+              <div>dD/dt = δ·H·μ·Ω</div>
               <div>dV/dt = ν·S (vaccination)</div>
+              <div className="mt-1 border-t border-border/50 pt-1 text-[9px] text-muted-foreground">
+                Ω = 1 + max(0, H/C−1)·2 (healthcare-overwhelm mortality multiplier)<br />
+                ω = 1/immunityDays (waning immunity; 0 if lifelong)
+              </div>
             </div>
           </Section>
 
@@ -71,6 +75,7 @@ export function ScientificPanel() {
             <ParamRow k="h (hospitalization rate)" v={p.hospitalizationRate.toFixed(2)} />
             <ParamRow k="μ (CFR hospitalized)" v={p.mortalityRate.toFixed(2)} />
             <ParamRow k="δ (1/hospitalDays)" v={(1 / p.hospitalDays).toFixed(3)} hint={`1 / ${p.hospitalDays}d`} />
+            <ParamRow k="ω (waning rate)" v={Number.isFinite(p.immunityDays) ? (1 / p.immunityDays).toFixed(5) : '0 (lifelong)'} hint={p.immunityDays === Infinity ? '∞ immunity' : `${p.immunityDays}d`} />
             <ParamRow k="Immunity duration" v={p.immunityDays === Infinity ? '∞ (lifelong)' : `${p.immunityDays}d`} />
             {selectedRegion && regionMetrics && (
               <>
@@ -81,6 +86,7 @@ export function ScientificPanel() {
                 <ParamRow k="β_eff (after interventions)" v={betaEff.toFixed(3)} />
                 <ParamRow k="R₀ effective" v={regionMetrics.R0.toFixed(2)} />
                 <ParamRow k="R_t = R₀ · S/N" v={regionMetrics.Rt.toFixed(2)} hint={`${(regionMetrics.susceptible / regionMetrics.population * 100).toFixed(0)}% susceptible`} />
+                <ParamRow k="Ω (overwhelm mult.)" v={regionMetrics.hospitalUtilization > 1 ? (1 + (regionMetrics.hospitalUtilization - 1) * 2).toFixed(2) : '1.00'} hint={regionMetrics.hospitalUtilization > 1 ? `H/C = ${regionMetrics.hospitalUtilization.toFixed(2)} → mortality amplified` : 'within capacity'} />
               </>
             )}
           </Section>

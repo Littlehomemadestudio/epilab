@@ -135,6 +135,7 @@ export function TopBar() {
           <PanelToggle label="Inspector" active={activeRightPanel === 'inspector'} onClick={() => setActiveRightPanel('inspector')} />
           <PanelToggle label="Why?" active={activeRightPanel === 'why'} onClick={() => setActiveRightPanel('why')} accent />
           <PanelToggle label="Science" active={activeRightPanel === 'science'} onClick={() => setActiveRightPanel('science')} />
+          <PanelToggle label="MC·Sweep" active={activeRightPanel === 'montecarlo'} onClick={() => setActiveRightPanel('montecarlo')} accent accentColor="fuchsia" />
           <PanelToggle label="Experiments" active={activeRightPanel === 'experiments'} onClick={() => setActiveRightPanel('experiments')} />
         </div>
       </div>
@@ -159,7 +160,8 @@ function Metric({ label, value, icon, tone = 'muted' }: { label: string; value: 
   )
 }
 
-function PanelToggle({ label, active, onClick, accent = false }: { label: string; active: boolean; onClick: () => void; accent?: boolean }) {
+function PanelToggle({ label, active, onClick, accent = false, accentColor = 'amber' }: { label: string; active: boolean; onClick: () => void; accent?: boolean; accentColor?: 'amber' | 'fuchsia' }) {
+  const accentActiveClass = accentColor === 'fuchsia' ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-amber-500/20 text-amber-200'
   return (
     <button
       onClick={onClick}
@@ -167,7 +169,7 @@ function PanelToggle({ label, active, onClick, accent = false }: { label: string
         'rounded-sm px-2 py-1 text-[11px] font-medium transition-colors',
         active
           ? accent
-            ? 'bg-amber-500/20 text-amber-200'
+            ? accentActiveClass
             : 'bg-accent text-accent-foreground'
           : 'text-muted-foreground hover:bg-accent hover:text-foreground',
       )}

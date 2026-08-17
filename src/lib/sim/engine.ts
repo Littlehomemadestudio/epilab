@@ -126,11 +126,16 @@ export class SimulationEngine {
    * Compute d/dt for one region's compartment vector.
    * Returns derivative AND the auxiliary flows (newInfections, newHosp, newDeaths)
    * so callers can integrate counters alongside state.
+   *
+   * overwhelmMult: mortality multiplier when H/capacity > 1 (1.0 at-or-below capacity,
+   *   rising linearly above). Captures healthcare-saturation mortality amplification.
+   * waningRate: rate at which recovered individuals lose immunity (1/immunityDays).
+   *   Vaccinated (V) does not wane within a single run for simplicity.
    */
   private deriv(
     s: { S: number; E: number; Isy: number; Ias: number; H: number; R: number; D: number; V: number },
     N: number,
-    p: { betaEff: number; gamma: number; sigma: number; asympFrac: number; asympRel: number; hospRate: number; mortRate: number; hospLeave: number; isolationFrac: number; vaccRate: number }
+    p: { betaEff: number; gamma: number; sigma: number; asympFrac: number; asympRel: number; hospRate: number; mortRate: number; hospLeave: number; isolationFrac: number; vaccRate: number; overwhelmMult: number; waningRate: number }
   ): { d: { S: number; E: number; Isy: number; Ias: number; H: number; R: number; D: number; V: number }; newInf: number; newHosp: number; newDeaths: number } {
     const infectiousPool = s.Isy + p.asympRel * s.Ias
     const effInfectious = infectiousPool * (1 - p.isolationFrac)
@@ -143,17 +148,21 @@ export class SimulationEngine {
     const sympToR = sympOut * (1 - p.hospRate)
     const asympOut = p.gamma * s.Ias
     const hospOut = p.hospLeave * s.H
-    const hospToD = hospOut * p.mortRate
-    const hospToR = hospOut * (1 - p.mortRate)
+    // Mortality amplified by healthcare overwhelm.
+    const effMortRate = Math.min(1, p.mortRate * p.overwhelmMult)
+    const hospToD = hospOut * effMortRate
+    const hospToR = hospOut * (1 - effMortRate)
     const vacc = s.S * p.vaccRate
+    // Waning immunity: recovered lose immunity at waningRate and become susceptible.
+    const waning = s.R * p.waningRate
     return {
       d: {
-        S: -newInfections - vacc,
+        S: -newInfections - vacc + waning,
         E: newInfections - p.sigma * s.E,
         Isy: newFromE_symp - sympOut,
         Ias: newFromE_asymp - asympOut,
         H: sympToH - hospOut,
-        R: sympToR + asympOut + hospToR,
+        R: sympToR + asympOut + hospToR - waning,
         D: hospToD,
         V: vacc,
       },
@@ -192,13 +201,20 @@ export class SimulationEngine {
     const hospRate = p.hospitalizationRate
     const mortRate = p.mortalityRate
     const hospLeave = 1 / p.hospitalDays
+    const waningRate = Number.isFinite(p.immunityDays) && p.immunityDays > 0 ? 1 / p.immunityDays : 0
     const levers = leverReductions(this.interventions, this.day)
 
     for (const r of REGIONS) {
       const s = this.states.get(r.id)!
       const N = r.population
       const betaEff = p.beta * (1 - levers.beta) * (1 - levers.contacts)
-      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate, mortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate }
+      // Healthcare capacity with multiplier from any healthcare_expansion intervention.
+      const capacity = (r.bedsPer1000 / 1000) * N * levers.hospitalCapacityMult
+      // Overwhelm multiplier: 1.0 at-or-below capacity, rises linearly above.
+      // At 2× capacity → mortRate × ~3 (slope = 2 per unit over capacity).
+      const util = capacity > 0 ? s.H / capacity : 0
+      const overwhelmMult = util > 1 ? 1 + (util - 1) * 2 : 1
+      const params = { betaEff, gamma, sigma, asympFrac, asympRel, hospRate, mortRate, hospLeave, isolationFrac: levers.isolation, vaccRate: levers.vaccinationRate, overwhelmMult, waningRate }
       // Current state (read-only copy).
       const cur = { S: s.S, E: s.E, Isy: s.I_sympt, Ias: s.I_asympt, H: s.H, R: s.R, D: s.D, V: s.V }
       // RK4
@@ -588,7 +604,10 @@ export class SimulationEngine {
 
   run(maxDays?: number): SimulationSnapshot {
     const cap = maxDays ?? this.config.maxDays
-    while (this.day < cap && this.computeGlobalMetrics().infectious > 0) {
+    while (this.day < cap) {
+      // Stop early only if the outbreak has truly died out (no exposed, no infectious).
+      const g = this.computeGlobalMetrics()
+      if (g.infectious === 0 && g.exposed === 0 && this.day > 0) break
       this.stepDay()
     }
     return this.snapshot()

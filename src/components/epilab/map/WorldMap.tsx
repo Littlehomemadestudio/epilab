@@ -7,6 +7,7 @@ import type { FeatureCollection } from 'topojson-client'
 import type { GeometryCollection } from 'topojson-specification'
 import { useEpiLab, REGIONS, REGIONS_BY_ID, TRAVEL_EDGES } from '@/lib/sim/store'
 import type { SimulationSnapshot } from '@/lib/sim/types'
+import { MapOverlay } from './MapOverlay'
 
 // Inferred projection type.
 type Projection = ReturnType<typeof geoNaturalEarth1>
@@ -80,9 +81,12 @@ export function WorldMap({ width, height }: WorldMapProps) {
         const gp = geoPath(proj)
         const withPaths: CountryFeature[] = []
         const seenIds = new Set<string>()
+        let anonIdx = 0
         for (const f of fc.features) {
-          const id = String((f as any).id ?? '')
+          const rawId = String((f as any).id ?? '')
           // Some topojson features share IDs (e.g. parent + islands); dedupe by id.
+          // Features with empty IDs (N. Cyprus, Somaliland, Kosovo) get unique synthetic IDs.
+          const id = rawId || `anon-${anonIdx++}`
           if (seenIds.has(id)) continue
           seenIds.add(id)
           const name = (f.properties as any)?.name ?? id
@@ -204,6 +208,8 @@ export function WorldMap({ width, height }: WorldMapProps) {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0a0e14]">
+      {/* Map HUD overlay — global status, sparklines, healthcare strain, hotspots */}
+      <MapOverlay />
       {/* Subtle grid backdrop */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.06]"

@@ -90,9 +90,11 @@ export function Timeline() {
             {events.map((e, i) => {
               const meta = EVENT_META[e.type]
               const x = dayToX(e.day)
+              // Bulletproof unique key: combine id + day + type + index.
+              const key = `${e.id ?? 'evt'}-${e.day}-${e.type}-${i}`
               return (
                 <div
-                  key={e.id ?? i}
+                  key={key}
                   className="group absolute -translate-x-1/2"
                   style={{ left: `${x}%`, top: '2px' }}
                   title={e.message}
@@ -120,7 +122,7 @@ export function Timeline() {
         <div className="font-mono uppercase tracking-wider text-muted-foreground mb-1">Recent events</div>
         {events.length === 0 && <div className="text-muted-foreground">No events yet.</div>}
         {events.slice(-8).reverse().map((e, i) => (
-          <div key={i} className="flex items-start gap-2 py-0.5">
+          <div key={`${e.id ?? 'evt'}-${i}-${e.day}`} className="flex items-start gap-2 py-0.5">
             <span className={cn('mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full', EVENT_META[e.type].color)} />
             <span className="font-mono text-muted-foreground shrink-0">d{e.day}</span>
             <span className="text-foreground">{e.message}</span>

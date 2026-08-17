@@ -62,3 +62,36 @@ Stage Summary:
 - All displayed metrics come from the actual SEIR/RK4 simulation — nothing is faked.
 - Three-layer accessibility verified: teenager (case counts) / intermediate (R_t) / advanced (β, γ, σ, R₀, RK4, seed) all inspect the same underlying simulation.
 - Recommended next-phase work (for the cron job to pick up): agent-based city-level depth (spec §10), parameter sweeps / Monte Carlo batch runs (spec §18), healthcare-overwhelm mortality amplification, waning immunity over long horizons, Web Worker off-threading of the engine, more scenarios (e.g. multi-wave, vaccination+booster), a global "leaderboard" of saved experiments with side-by-side charts, real-world dataset import for serious research use.
+
+---
+Task ID: 3
+Agent: main (cron webDevReview round 1)
+Task: QA pass + new features (Monte Carlo / parameter sweep + healthcare-overwhelm + waning immunity) + styling polish.
+
+Work Log:
+- Reviewed worklog (Tasks 0-2). EpiLab v0.1 vertical slice is complete and stable. Identified two outstanding QA issues and several next-phase opportunities.
+- QA: fixed React duplicate-key warnings that were firing during simulation. Root cause: world-110m topojson has 3 features with empty-string IDs (N. Cyprus, Somaliland, Kosovo) → my dedup-by-id kept one but React keyed them all by "" → duplicate-key. Fix: assign synthetic IDs (`anon-N`) to features with empty IDs. Also bulletproofed Timeline event keys (added day+type to disambiguate) and recent-events strip keys.
+- Engine: added healthcare-overwhelm mortality amplification. New `overwhelmMult = 1 + max(0, H/C - 1) * 2` applied to mortRate when hospital utilization exceeds capacity. At 2× capacity, mortality is 3× baseline; capped at 100% mortality. Closes a real scientific gap (previously mortality was linear regardless of strain).
+- Engine: added waning immunity. `waningRate = 1/immunityDays` (0 if lifelong). Recovered individuals (R) flow back to Susceptible (S) at this rate. Vaccinated (V) does not wane within a single run for simplicity.
+- Engine: fixed critical `run()` bug — was exiting at day 0 because patient zero is in E (exposed, not yet I) so the `infectious > 0` stop condition was false. New condition: stop only when both `exposed === 0 && infectious === 0 && day > 0`. Verified: previously Monte Carlo returned "1 case" for 180-day runs; now correctly returns ~5800 cases (median) with stochastic variation.
+- Feature: built Monte Carlo + Parameter Sweep runner (`src/lib/sim/monteCarlo.ts`). `runMonteCarlo(n)` runs N sims with deterministic seed sequence, returns `DistributionStats` (min/p10/p25/median/p75/p90/max/mean/stddev) for totalCases, totalDeaths, peakInfections, peakDay, infectedRegions, finalRt, duration, cost. `runParameterSweep(paramKey, values)` sweeps a single pathogen parameter with the same seed. 6 sweepable params (β, incubation, infectious period, asymp fraction, hosp rate, CFR).
+- Feature: built MonteCarloPanel UI (`src/components/epilab/panels/MonteCarloPanel.tsx`) — mode switcher (Monte Carlo / Parameter Sweep), horizon slider, N runs slider (4-48), parameter selector, comma-separated values input, run button with progress bar, 4 histograms with percentile markers + summary stats table for Monte Carlo; line charts of outcome vs param value + data table for sweep. Added "MC·Sweep" tab to right column (fuchsia accent).
+- Styling: built ScenarioIntro overlay (`src/components/epilab/ScenarioIntro.tsx`) — polished dark modal shown on first load (localStorage-gated). Includes branding header with gradient backdrop, the OBSERVE→EXPERIMENT→SIMULATE→INVESTIGATE→UNDERSTAND→TRY AGAIN loop diagram, 6 scenario cards with difficulty color-coding, three-layer accessibility explanation (teenager/intermediate/advanced), SIMULATED DATA disclaimer, and Configure/Start CTAs.
+- Styling: built MapOverlay HUD (`src/components/epilab/map/MapOverlay.tsx`) — floating left-side overlay on the world map showing: global status (R_t hero metric color-coded, active/cases/deaths/vaccinated/regions), 3 sparklines (daily incidence, active infections, R_t with =1 reference line), healthcare strain indicator (amber >70%, red >100% with "mortality amplified" warning, only shown when active), top 5 hotspots list, international travel status. Compact, monospaced, command-center feel.
+- Documentation: updated ScientificPanel equations to include the new Ω (overwhelm) and ω (waning) terms in dS/dt, dR/dt, dD/dt. Added ω parameter row and Ω effective-in-region row.
+- Browser-verified end-to-end with agent-browser + VLM:
+  - Duplicate-key warnings gone (verified with console patch).
+  - Monte Carlo: 16 runs @ 180d → 4 histograms with P10/P25/P75/P90 + summary table, totalCases median 5977 (min 5718, max 6095).
+  - Parameter sweep over β [0.2, 0.35, 0.5, 0.65, 0.8] → line charts showing exponential sensitivity (3 cases → 120M cases), sweep results table.
+  - ScenarioIntro: polished modal with loop diagram, scenario cards, three-layer accessibility, SIMULATED DATA disclaimer.
+  - MapOverlay: R_t=2.00 (red), 43M cases, 61.8K deaths (overwhelm mortality now visible!), 19 regions, sparklines for incidence/prevalence/Rt, top hotspots list (China, Pakistan, Egypt, Vietnam, India).
+  - Science panel: shows updated equations with Ω and ω, plus per-region effective Ω when overwhelmed.
+  - Experiments: saved new "Patient Zero uncontrolled" experiment → API returned full summary (39.5M cases, 56.5K deaths, peak 7.67M @ d365, 23 regions).
+- Lint passes cleanly. Dev server stable on port 3000.
+
+Stage Summary:
+- EpiLab v0.2 substantially expands the engine realism (healthcare-overwhelm + waning immunity) and adds two major research features (Monte Carlo + parameter sweep) plus polished UX (intro overlay + map HUD).
+- The product now supports the full scientific workflow: configure → run → inspect → understand → sweep parameters → run Monte Carlo → compare experiments → repeat.
+- All displayed metrics remain grounded in the actual simulation; Monte Carlo and sweep outputs come from real engine runs, not fabricated distributions.
+- Recommended next-phase work for the cron job: (1) store per-experiment time-series history (RtHistory, incidenceHistory) in Prisma and add overlaid comparison charts; (2) agent-based city-level zoom (spec §10); (3) Web Worker off-threading for larger sweeps; (4) additional scenarios (multi-wave, booster campaigns, seasonality); (5) real-world dataset import for research use; (6) responsive/mobile layout pass.
+- Files added/modified this round: `src/lib/sim/monteCarlo.ts` (new), `src/components/epilab/panels/MonteCarloPanel.tsx` (new), `src/components/epilab/ScenarioIntro.tsx` (new), `src/components/epilab/map/MapOverlay.tsx` (new), `src/lib/sim/engine.ts` (overwhelm + waning + run() fix), `src/lib/sim/store.ts` (montecarlo tab), `src/components/epilab/{AppShell,panels/TopBar,panels/Timeline,panels/ScientificPanel,map/WorldMap}.tsx` (integrations + key fixes).

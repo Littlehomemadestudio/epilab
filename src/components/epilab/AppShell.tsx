@@ -11,7 +11,9 @@ import { RegionInspector } from './panels/RegionInspector'
 import { ScientificPanel } from './panels/ScientificPanel'
 import { WhyPanel } from './panels/WhyPanel'
 import { ExperimentsPanel } from './panels/ExperimentsPanel'
+import { MonteCarloPanel } from './panels/MonteCarloPanel'
 import { WorldMap, useResizeObserver } from './map/WorldMap'
+import { ScenarioIntro } from './ScenarioIntro'
 import { ErrorBoundary } from './ErrorBoundary'
 import { cn } from '@/lib/utils'
 import { Microscope, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -41,6 +43,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+      <ScenarioIntro />
       <TopBar />
       <div className="min-h-0 flex-1">
         <PanelGroup direction="horizontal" autoSaveId="epilab-cols">
@@ -93,10 +96,11 @@ function RightColumnSwitcher({ active }: { active: 'inspector' | 'why' | 'scienc
   // Subtle tab strip at the top of the right column for visual continuity.
   const setActive = useEpiLab((s) => s.setActiveRightPanel)
   const selectedId = useEpiLab((s) => s.selectedRegionId)
-  const tabs: { id: typeof active; label: string }[] = [
-    { id: 'inspector', label: 'Inspector' },
+  const tabs: { id: typeof active; label: string; accent?: boolean }[] = [
+    { id: 'inspector', label: 'Inspect' },
     { id: 'why', label: 'Why?' },
     { id: 'science', label: 'Science' },
+    { id: 'montecarlo', label: 'MC·Sweep', accent: true },
     { id: 'experiments', label: 'Experiments' },
   ]
   return (
@@ -107,11 +111,13 @@ function RightColumnSwitcher({ active }: { active: 'inspector' | 'why' | 'scienc
             key={t.id}
             onClick={() => setActive(t.id)}
             className={cn(
-              'flex-1 px-2 py-1.5 text-[10px] font-mono uppercase tracking-wider transition-colors',
+              'flex-1 px-1.5 py-1.5 text-[9px] font-mono uppercase tracking-wider transition-colors',
               active === t.id
-                ? t.id === 'why'
-                  ? 'border-b-2 border-amber-400 text-amber-300'
-                  : 'border-b-2 border-primary text-foreground'
+                ? t.accent
+                  ? 'border-b-2 border-fuchsia-400 text-fuchsia-300'
+                  : t.id === 'why'
+                    ? 'border-b-2 border-amber-400 text-amber-300'
+                    : 'border-b-2 border-primary text-foreground'
                 : 'text-muted-foreground hover:text-foreground',
               t.id === 'inspector' && !selectedId && 'opacity-50',
             )}
@@ -124,6 +130,7 @@ function RightColumnSwitcher({ active }: { active: 'inspector' | 'why' | 'scienc
         {active === 'inspector' && <RegionInspector />}
         {active === 'why' && <WhyPanel />}
         {active === 'science' && <ScientificPanel />}
+        {active === 'montecarlo' && <MonteCarloPanel />}
         {active === 'experiments' && <ExperimentsPanel />}
       </div>
     </div>
