@@ -43,6 +43,37 @@ export function AppShell() {
     return () => cancelAnimationFrame(raf)
   }, [tick])
 
+  // Keyboard shortcuts: space=play/pause, →=step, 1-5=speed
+  React.useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Ignore if user is typing in an input/textarea
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
+
+      const store = useEpiLab.getState()
+      if (!store.snapshot) return
+
+      switch (e.key) {
+        case ' ':
+          e.preventDefault()
+          store.setRunning(!store.running)
+          break
+        case 'ArrowRight':
+          e.preventDefault()
+          store.setRunning(false)
+          store.step()
+          break
+        case '1': store.setSpeed(0.5); break
+        case '2': store.setSpeed(1); break
+        case '3': store.setSpeed(5); break
+        case '4': store.setSpeed(25); break
+        case '5': store.setSpeed(100); break
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
   const setupOpen = useEpiLab((s) => s.setupOpen)
   const interventionsOpen = useEpiLab((s) => s.interventionsOpen)
   const activeRightPanel = useEpiLab((s) => s.activeRightPanel)
@@ -156,7 +187,7 @@ function Footer() {
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[10px] text-muted-foreground">
       <div className="flex items-center gap-3">
-        <span className="font-mono uppercase tracking-wider">EpiLab v0.9</span>
+        <span className="font-mono uppercase tracking-wider">EpiLab v1.0</span>
         <span className="hidden sm:inline">·</span>
         <span className="hidden sm:inline">A scientific epidemiology sandbox. <span className="text-amber-300/80">Not a real-world forecasting system.</span></span>
       </div>

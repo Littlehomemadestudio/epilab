@@ -51,11 +51,23 @@ export function Timeline() {
         <div className="flex items-center gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Timeline</span>
           <span className="text-[11px] text-foreground">Day {day} / {maxDays}</span>
+          {/* R_t zone indicator */}
+          {snapshot && (
+            <span className={cn(
+              'ml-2 rounded-sm px-1.5 py-0.5 text-[9px] font-mono font-medium',
+              snapshot.global.RtGlobal > 1.1 ? 'bg-red-500/20 text-red-300' :
+              snapshot.global.RtGlobal > 0.9 ? 'bg-amber-500/20 text-amber-300' :
+              'bg-emerald-500/20 text-emerald-300'
+            )}>
+              R_t {snapshot.global.RtGlobal > 1.1 ? '↑ expanding' : snapshot.global.RtGlobal > 0.9 ? '≈ threshold' : '↓ receding'}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-3 bg-sky-400" />Incidence</span>
           <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-3 bg-rose-400" />R_t</span>
           <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-3 bg-dashed border-t border-dashed border-emerald-500" />R_t = 1</span>
+          <span className="hidden md:inline text-muted-foreground/50">⌨ Space=play · →=step · 1-5=speed</span>
         </div>
       </div>
       <div className="relative flex-1 overflow-hidden px-2 py-1">

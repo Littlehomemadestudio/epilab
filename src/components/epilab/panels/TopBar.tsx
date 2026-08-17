@@ -86,7 +86,7 @@ export function TopBar() {
             <button
               onClick={() => setRunning(!running)}
               className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary text-primary-foreground hover:bg-primary/90"
-              title={running ? 'Pause' : 'Play'}
+              title={running ? 'Pause (Space)' : 'Play (Space)'}
             >
               {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
@@ -94,7 +94,7 @@ export function TopBar() {
               onClick={step}
               disabled={running}
               className="flex h-8 w-8 items-center justify-center rounded-sm border border-border text-foreground hover:bg-accent disabled:opacity-40"
-              title="Step one day"
+              title="Step one day (→)"
             >
               <SkipForward className="h-4 w-4" />
             </button>

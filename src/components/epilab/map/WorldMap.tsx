@@ -8,6 +8,7 @@ import type { GeometryCollection } from 'topojson-specification'
 import { useEpiLab, REGIONS, REGIONS_BY_ID, TRAVEL_EDGES } from '@/lib/sim/store'
 import type { SimulationSnapshot } from '@/lib/sim/types'
 import { MapOverlay } from './MapOverlay'
+import { CountryTooltip } from './CountryTooltip'
 import { cn } from '@/lib/utils'
 
 // Inferred projection type.
@@ -533,6 +534,9 @@ export function WorldMap({ width, height }: WorldMapProps) {
       <div className="absolute right-3 top-3 z-10 rounded-sm border border-amber-500/30 bg-amber-950/40 px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-amber-200/80 backdrop-blur">
         Simulated data · Synthetic population
       </div>
+
+      {/* Country hover tooltip with mini chart */}
+      {snapshot && <CountryTooltip regionId={hovered} />}
     </div>
   )
 }

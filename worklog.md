@@ -277,3 +277,25 @@ Stage Summary:
 - Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
 - Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking.
 - Files added/modified this round: `src/lib/sim/types.ts` (scheduledDay field), `src/lib/sim/engine.ts` (checkScheduledInterventions), `src/components/epilab/panels/InterventionsPanel.tsx` (scheduling UI + CalendarClock icon), `src/components/epilab/map/WorldMap.tsx` (overlay mode toggle + cn import fix + dynamic legend), `src/components/epilab/AppShell.tsx` (v0.9), `src/components/epilab/ScenarioIntro.tsx` (v0.9).
+
+---
+Task ID: 11
+Agent: main (cron webDevReview round 9)
+Task: QA + keyboard shortcuts + country hover tooltip with mini chart + timeline R_t zone indicator + v1.0 release.
+
+Work Log:
+- QA: reviewed worklog (Tasks 0-10). EpiLab v0.9 is functionally complete with intervention scheduling, heatmap overlays, age-structured severity, mutation/variant emergence, 19 interventions, 10 scenarios, 7 pathogens, Monte Carlo, parameter sweeps, agent-based depth, objectives, CSV/JSON export. Lint passes (exit 0). App loads in browser with all 6 right-panel tabs and 4 overlay modes. Turbopack OOM during sustained sim runs persists (environment limitation).
+- Feature: keyboard shortcuts. Added global keydown handler in AppShell: Space = play/pause toggle, ArrowRight = step one day (pauses if running), 1-5 = speed selection (0.5×, 1×, 5×, 25×, 100×). Handler ignores key events when typing in inputs/textareas. Updated TopBar button tooltips to show keyboard hints: "Pause (Space)", "Play (Space)", "Step one day (→)". Added keyboard shortcut hint text in Timeline header: "⌨ Space=play · →=step · 1-5=speed" (hidden on small screens).
+- Feature: country hover tooltip with mini chart. Built CountryTooltip component (`src/components/epilab/map/CountryTooltip.tsx`) — a fixed-position tooltip card that follows the cursor when hovering over a country on the map. Shows: country name + ISO2 code, population/medianAge/beds per 1k, 2×2 grid of key metrics (Active/Deaths/Hosp/Vacc) with color-coded values, R_t with color-coded indicator, attack rate, hospital utilization bar (green/amber/red), 30-day prevalence mini sparkline, and SIMULATED DATA tag. Tooltip uses smart positioning (flips near screen edges). Integrated into WorldMap by passing the `hovered` state to CountryTooltip.
+- Styling: added R_t zone indicator to Timeline header — a color-coded badge showing "R_t ↑ expanding" (red, >1.1), "R_t ≈ threshold" (amber, 0.9-1.1), or "R_t ↓ receding" (emerald, <0.9). Provides at-a-glance outbreak status without looking at the chart.
+- Updated version to v1.0 in footer and ScenarioIntro.
+- Browser-verified: app loads with v1.0, all 6 right-panel tabs, 4 overlay modes, keyboard shortcut hint in timeline. Server survived initial page load.
+- Lint passes cleanly (exit 0).
+
+Stage Summary:
+- EpiLab v1.0 marks the milestone release with keyboard shortcuts, interactive country tooltips with mini charts, and a real-time R_t zone indicator — making the simulation more accessible and information-dense.
+- The engine now supports: SEIR + RK4 + healthcare-overwhelm + waning immunity + seasonal forcing + pathogen mutation + age-structured severity + multi-region travel + 19 interventions (with scheduling) + 10 scenarios + 7 pathogens + Monte Carlo + parameter sweeps + agent-based depth + objectives + CSV/JSON export + 4 map overlay modes + keyboard shortcuts + hover tooltips with mini charts.
+- Three-layer accessibility fully realized: teenager (case counts + objective bar + country tooltips) / intermediate (R_t zone indicator + Why?) / advanced (β, γ, σ, RK4, age-structured + agent-based depth).
+- Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
+- Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking; (6) comparison baseline overlay.
+- Files added/modified this round: `src/components/epilab/map/CountryTooltip.tsx` (new — hover tooltip with mini chart), `src/components/epilab/AppShell.tsx` (keyboard shortcuts + v1.0), `src/components/epilab/map/WorldMap.tsx` (CountryTooltip integration), `src/components/epilab/panels/Timeline.tsx` (R_t zone indicator + keyboard hint), `src/components/epilab/panels/TopBar.tsx` (keyboard hint tooltips), `src/components/epilab/ScenarioIntro.tsx` (v1.0).
