@@ -64,7 +64,7 @@ export function ScenarioIntro() {
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight">EpiLab</h1>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Scientific Global Epidemiology Sandbox · v0.7</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Scientific Global Epidemiology Sandbox · v0.9</p>
             </div>
           </div>
           <p className="relative mt-3 text-sm text-foreground/90">

@@ -8,6 +8,7 @@ import type { GeometryCollection } from 'topojson-specification'
 import { useEpiLab, REGIONS, REGIONS_BY_ID, TRAVEL_EDGES } from '@/lib/sim/store'
 import type { SimulationSnapshot } from '@/lib/sim/types'
 import { MapOverlay } from './MapOverlay'
+import { cn } from '@/lib/utils'
 
 // Inferred projection type.
 type Projection = ReturnType<typeof geoNaturalEarth1>
@@ -59,6 +60,7 @@ export function WorldMap({ width, height }: WorldMapProps) {
   const selectedRegionId = useEpiLab((s) => s.selectedRegionId)
   const selectRegion = useEpiLab((s) => s.selectRegion)
   const selectTravelEdge = useEpiLab((s) => s.selectTravelEdge)
+  const [overlayMode, setOverlayMode] = useState<'prevalence' | 'vaccination' | 'healthcare' | 'mortality'>('prevalence')
 
   // Load topojson once.
   useEffect(() => {
@@ -287,11 +289,38 @@ export function WorldMap({ width, height }: WorldMapProps) {
             const isSimmed = !!regionData
             const isSelected = selectedRegionId === id
             const isHovered = hovered === id
-            const fillColor = prevalence
-              ? prevalenceColor(prevalence.prev, prevalence.vacc)
-              : isSimmed
-                ? prevalenceColor(0, regionData.baselineVaccination)
-                : '#1a212b'
+
+            // Compute fill color based on overlay mode
+            let fillColor: string
+            if (prevalence && snapshot && snapshot.metrics[id]) {
+              const m = snapshot.metrics[id]
+              const rs = snapshot.regions[id]
+              if (overlayMode === 'prevalence') {
+                fillColor = prevalenceColor(prevalence.prev, prevalence.vacc)
+              } else if (overlayMode === 'vaccination') {
+                const vaccFrac = rs.V / regionData.population
+                const t = Math.min(1, vaccFrac)
+                fillColor = `hsl(${200 - t * 140}, ${50 + t * 30}%, ${30 + t * 25}%)`
+              } else if (overlayMode === 'healthcare') {
+                const util = m.hospitalUtilization
+                if (util > 1) fillColor = `hsl(0, 80%, ${30 + Math.min(20, (util - 1) * 10)}%)`
+                else if (util > 0.7) fillColor = `hsl(30, 70%, 35%)`
+                else if (util > 0.3) fillColor = `hsl(60, 50%, 30%)`
+                else fillColor = '#1a2a1a'
+              } else if (overlayMode === 'mortality') {
+                const mortRate = m.mortalityRate
+                const t = Math.min(1, mortRate * 50)
+                fillColor = `hsl(0, ${30 + t * 50}%, ${20 + t * 15}%)`
+              } else {
+                fillColor = prevalenceColor(prevalence.prev, prevalence.vacc)
+              }
+            } else if (isSimmed && overlayMode === 'vaccination') {
+              fillColor = `hsl(${200 - regionData.baselineVaccination * 140}, ${50 + regionData.baselineVaccination * 30}%, ${30 + regionData.baselineVaccination * 25}%)`
+            } else if (isSimmed) {
+              fillColor = prevalenceColor(0, regionData.baselineVaccination)
+            } else {
+              fillColor = '#1a212b'
+            }
             return (
               <path
                 key={id}
@@ -438,13 +467,61 @@ export function WorldMap({ width, height }: WorldMapProps) {
         >⌂</button>
       </div>
 
+      {/* Overlay mode selector */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-sm border border-white/10 bg-black/70 p-0.5 backdrop-blur">
+        {(['prevalence', 'vaccination', 'healthcare', 'mortality'] as const).map((mode) => (
+          <button
+            key={mode}
+            onClick={() => setOverlayMode(mode)}
+            className={cn(
+              'rounded-[2px] px-2 py-1 text-[9px] font-mono uppercase tracking-wider transition-colors',
+              overlayMode === mode
+                ? 'bg-primary text-primary-foreground'
+                : 'text-white/50 hover:text-white/80',
+            )}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+
       {/* Legend */}
       <div className="absolute bottom-3 left-3 z-10 rounded-sm border border-white/10 bg-black/60 px-3 py-2 text-[10px] text-white/70 backdrop-blur">
-        <div className="mb-1 font-mono uppercase tracking-wider text-white/50">Prevalence (I/N)</div>
+        <div className="mb-1 font-mono uppercase tracking-wider text-white/50">
+          {overlayMode === 'prevalence' && 'Prevalence (I/N)'}
+          {overlayMode === 'vaccination' && 'Vaccination coverage'}
+          {overlayMode === 'healthcare' && 'Hospital utilization'}
+          {overlayMode === 'mortality' && 'Mortality rate'}
+        </div>
         <div className="flex items-center gap-1">
-          <span className="text-white/50">0</span>
-          <div className="h-2 w-32 rounded-sm" style={{ background: 'linear-gradient(90deg, hsl(50,70%,55%), hsl(35,75%,45%), hsl(15,80%,35%), hsl(0,85%,25%))' }} />
-          <span className="text-white/50">5%+</span>
+          {overlayMode === 'prevalence' && (
+            <>
+              <span className="text-white/50">0</span>
+              <div className="h-2 w-32 rounded-sm" style={{ background: 'linear-gradient(90deg, hsl(50,70%,55%), hsl(35,75%,45%), hsl(15,80%,35%), hsl(0,85%,25%))' }} />
+              <span className="text-white/50">5%+</span>
+            </>
+          )}
+          {overlayMode === 'vaccination' && (
+            <>
+              <span className="text-white/50">0%</span>
+              <div className="h-2 w-32 rounded-sm" style={{ background: 'linear-gradient(90deg, hsl(200,50%,30%), hsl(130,60%,45%), hsl(60,80%,55%))' }} />
+              <span className="text-white/50">100%</span>
+            </>
+          )}
+          {overlayMode === 'healthcare' && (
+            <>
+              <span className="text-white/50">safe</span>
+              <div className="h-2 w-32 rounded-sm" style={{ background: 'linear-gradient(90deg, #1a2a1a, hsl(60,50%,30%), hsl(30,70%,35%), hsl(0,80%,30%))' }} />
+              <span className="text-red-400">overwhelm</span>
+            </>
+          )}
+          {overlayMode === 'mortality' && (
+            <>
+              <span className="text-white/50">0%</span>
+              <div className="h-2 w-32 rounded-sm" style={{ background: 'linear-gradient(90deg, hsl(0,30%,20%), hsl(0,80%,35%))' }} />
+              <span className="text-white/50">2%+</span>
+            </>
+          )}
         </div>
         <div className="mt-1 flex items-center gap-3">
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: 'rgba(255,160,40,0.85)' }} /> Outbreak hub</span>

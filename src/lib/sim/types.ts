@@ -150,6 +150,8 @@ export interface Intervention {
   activatedOnDay?: number
   scope: string
   active: boolean
+  /** Day when the intervention should auto-activate (if scheduled). Undefined = manual activation. */
+  scheduledDay?: number
 }
 
 // ─── Simulation configuration ──────────────────────────────────────────────

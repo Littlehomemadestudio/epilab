@@ -6,7 +6,7 @@ import { Slider } from '@/components/ui/slider'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Plus, Trash2, Play, AlertTriangle, Coins, Ban } from 'lucide-react'
+import { Plus, Trash2, Play, AlertTriangle, Coins, Ban, CalendarClock } from 'lucide-react'
 import type { Intervention } from '@/lib/sim/types'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
@@ -128,16 +128,41 @@ function InterventionCard({ iv, day, running, onUpdate, onRemove, onActivate }: 
             )}
           </div>
         ) : (
-          <button
-            onClick={onActivate}
-            disabled={!running}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-40"
-            title={running ? 'Activate now' : 'Start the simulation first'}
-          >
-            <Play className="h-3 w-3" /> Deploy now
-          </button>
+          <div className="flex flex-1 items-center gap-1.5">
+            <button
+              onClick={onActivate}
+              disabled={!running}
+              className="flex items-center justify-center gap-1.5 rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-40"
+              title={running ? 'Activate now' : 'Start the simulation first'}
+            >
+              <Play className="h-3 w-3" /> Deploy now
+            </button>
+            <span className="text-[10px] text-muted-foreground">or schedule:</span>
+            <input
+              type="number"
+              min={0}
+              max={365}
+              placeholder="day"
+              value={iv.scheduledDay ?? ''}
+              onChange={(e) => {
+                const v = e.target.value
+                onUpdate({ scheduledDay: v === '' ? undefined : parseInt(v) || 0 })
+              }}
+              className="h-7 w-14 rounded-sm border border-border bg-background px-1.5 font-mono text-[10px]"
+              title="Auto-activate on this day"
+            />
+          </div>
         )}
       </div>
+
+      {/* Scheduled indicator */}
+      {!activated && iv.scheduledDay !== undefined && (
+        <div className="mt-1 flex items-center gap-1 text-[10px] text-sky-300">
+          <CalendarClock className="h-3 w-3" />
+          Auto-activates on day {iv.scheduledDay}
+          {day >= iv.scheduledDay && <span className="text-amber-300 ml-1">(activating now…)</span>}
+        </div>
+      )}
 
       {/* Parameters */}
       <div className="mt-2 space-y-2 border-t border-border pt-2">

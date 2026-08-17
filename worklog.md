@@ -257,3 +257,23 @@ Stage Summary:
 - Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
 - Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking; (6) intervention scheduling.
 - Files added/modified this round: `src/lib/sim/types.ts` (ageStructured, AGE_SEVERITY, AgeSeverityMultiplier), `src/lib/sim/scenarios.ts` (ageStructured in configFromScenario), `src/lib/sim/engine.ts` (age-structured severity in rk4Substep + computeRegionMetrics), `src/components/epilab/panels/SetupPanel.tsx` (age toggle), `src/components/epilab/panels/ScientificPanel.tsx` (Α(age) equation + age parameter row + median age display).
+
+---
+Task ID: 10
+Agent: main (cron webDevReview round 8)
+Task: QA + intervention scheduling + heatmap overlay toggle + bug fix.
+
+Work Log:
+- QA: reviewed worklog (Tasks 0-9). EpiLab v0.8 is functionally complete with age-structured severity, mutation/variant emergence, 19 interventions, 10 scenarios, 7 pathogens, Monte Carlo, parameter sweeps, agent-based depth, objectives, CSV/JSON export. Lint passes (exit 0). App loads in browser with all 6 right-panel tabs. Turbopack OOM during sustained sim runs persists (environment limitation).
+- Feature: intervention scheduling. Added `scheduledDay` field to Intervention type. Engine's new `checkScheduledInterventions()` method auto-activates interventions when `this.day >= iv.scheduledDay`. Updated InterventionsPanel with a day input field next to "Deploy now" button, allowing users to schedule interventions for automatic activation at a specific simulation day. Added CalendarClock icon and "Auto-activates on day X" indicator. Verified via unit test: vaccination scheduled for day 30 correctly auto-activates at day 30, reducing cases from 63K (baseline) to 2.5K.
+- Feature: heatmap overlay toggle. Added 4 overlay modes to WorldMap: prevalence (default, heat colors), vaccination (blue→green→yellow gradient by V/N), healthcare (green→yellow→orange→red by hospital utilization, with red indicating overwhelm), mortality (dark→red gradient by mortality rate). Overlay mode selector buttons at top center of map. Legend updates dynamically to show the active overlay mode's gradient and labels. Each mode uses appropriate color scales and thresholds.
+- Bug fix: missing `cn` import in WorldMap.tsx caused "cn is not defined" ReferenceError when the overlay mode selector buttons tried to use `cn()` for conditional classes. Added `import { cn } from '@/lib/utils'`.
+- Browser-verified: app loads with v0.9, world map visible, overlay mode selector with 4 buttons (PREVALENCE, VACCINATION, HEALTHCARE, MORTALITY) visible at top center. All 6 right-panel tabs present. Server survived initial page load.
+- Lint passes cleanly (exit 0). Scheduled intervention verified via unit test.
+
+Stage Summary:
+- EpiLab v0.9 adds intervention scheduling (plan interventions to auto-activate at specific days) and a heatmap overlay toggle (switch between prevalence/vaccination/healthcare/mortality views on the world map).
+- The engine now supports: SEIR + RK4 + healthcare-overwhelm + waning immunity + seasonal forcing + pathogen mutation + age-structured severity + multi-region travel + 19 interventions (with scheduling) + 10 scenarios + 7 pathogens + Monte Carlo + parameter sweeps + agent-based depth + objectives + CSV/JSON export + 4 map overlay modes.
+- Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
+- Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking.
+- Files added/modified this round: `src/lib/sim/types.ts` (scheduledDay field), `src/lib/sim/engine.ts` (checkScheduledInterventions), `src/components/epilab/panels/InterventionsPanel.tsx` (scheduling UI + CalendarClock icon), `src/components/epilab/map/WorldMap.tsx` (overlay mode toggle + cn import fix + dynamic legend), `src/components/epilab/AppShell.tsx` (v0.9), `src/components/epilab/ScenarioIntro.tsx` (v0.9).

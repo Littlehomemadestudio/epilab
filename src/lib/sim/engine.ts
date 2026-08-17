@@ -314,10 +314,21 @@ export class SimulationEngine {
 
     if (this.config.stochastic) this.applyStochasticJitter()
 
+    this.checkScheduledInterventions()
     this.checkMutation()
     this.detectEvents()
     this.recordHistory()
     this.previousDaySnapshot = this.snapshotStates()
+  }
+
+  // ─── Scheduled intervention auto-activation ────────────────────────────────
+
+  private checkScheduledInterventions(): void {
+    for (const iv of this.interventions) {
+      if (iv.scheduledDay !== undefined && iv.activatedOnDay === undefined && this.day >= iv.scheduledDay) {
+        this.activateIntervention(iv.id)
+      }
+    }
   }
 
   // ─── Pathogen mutation / variant emergence ──────────────────────────────────
