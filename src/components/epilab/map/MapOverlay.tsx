@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useEpiLab, REGIONS_BY_ID } from '@/lib/sim/store'
 import { REGIONS } from '@/lib/sim/regions'
-import { Activity, BedDouble, AlertTriangle, Globe2, Plane, Snowflake } from 'lucide-react'
+import { Activity, BedDouble, AlertTriangle, Globe2, Plane, Snowflake, Dna } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 function fmt(n: number): string {
@@ -145,6 +145,25 @@ export function MapOverlay() {
           </div>
         )
       })()}
+
+      {/* Variant tracking */}
+      {snapshot.variants && snapshot.variants.length > 0 && (
+        <div className="pointer-events-auto rounded-sm border border-purple-500/30 bg-purple-950/40 p-2 text-[10px] backdrop-blur">
+          <div className="mb-0.5 flex items-center gap-1 font-mono uppercase tracking-wider text-purple-200/80">
+            <Dna className="h-3 w-3" /> Variants ({snapshot.variants.length})
+          </div>
+          <div className="space-y-0.5">
+            {snapshot.variants.slice(-3).map((v, i) => (
+              <div key={i} className="flex items-center justify-between gap-1">
+                <span className="text-purple-100/90">{v.name}</span>
+                <span className="font-mono text-purple-200">β={v.beta.toFixed(2)}</span>
+                <span className="text-purple-300/70">esc {(v.immuneEscape * 100).toFixed(0)}%</span>
+                <span className="font-mono text-white/40">d{v.emergedOnDay}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Travel activity summary */}
       {snapshot.config.enableTravel && (

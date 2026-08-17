@@ -17,6 +17,7 @@ const EVENT_META: Record<EventType, { color: string; label: string }> = {
   peak_infections: { color: 'bg-fuchsia-400', label: 'Peak' },
   containment: { color: 'bg-green-500', label: 'Containment' },
   extinction: { color: 'bg-slate-400', label: 'Extinction' },
+  variant_emerged: { color: 'bg-purple-500', label: 'Variant emerged' },
 }
 
 export function Timeline() {

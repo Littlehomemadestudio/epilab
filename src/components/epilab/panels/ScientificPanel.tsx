@@ -81,6 +81,9 @@ export function ScientificPanel() {
             <ParamRow k="Immunity duration" v={p.immunityDays === Infinity ? '∞ (lifelong)' : `${p.immunityDays}d`} />
             <ParamRow k="A (seasonal amplitude)" v={(cfg.seasonalAmplitude ?? 0).toFixed(2)} hint={cfg.seasonalAmplitude ? `±${Math.round(cfg.seasonalAmplitude * 100)}% β swing` : 'no seasonality'} />
             <ParamRow k="φ (seasonal phase)" v={`d${cfg.seasonalPhase ?? 0}`} hint="day of peak β" />
+            <ParamRow k="μ_mut (mutation rate)" v={p.mutationRate.toFixed(4)} hint={`${(p.mutationRate * 365).toFixed(1)} variants/year expected`} />
+            <ParamRow k="Δβ (mutation magnitude)" v={`${(p.mutationMagnitude * 100).toFixed(0)}%`} hint="β change per variant" />
+            <ParamRow k="ε (immune escape)" v={`${(p.immuneEscape * 100).toFixed(0)}%`} hint="immunity lost per variant" />
             {selectedRegion && regionMetrics && (
               <>
                 <div className="my-2 border-t border-border" />

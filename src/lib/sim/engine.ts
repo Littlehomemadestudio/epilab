@@ -291,9 +291,60 @@ export class SimulationEngine {
 
     if (this.config.stochastic) this.applyStochasticJitter()
 
+    this.checkMutation()
     this.detectEvents()
     this.recordHistory()
     this.previousDaySnapshot = this.snapshotStates()
+  }
+
+  // ─── Pathogen mutation / variant emergence ──────────────────────────────────
+  private variants: Variant[] = []
+  private nextVariantId = 1
+
+  private checkMutation(): void {
+    const p = this.config.pathogen
+    if (p.mutationRate <= 0) return
+
+    // Stochastic check: does a new variant emerge today?
+    if (this.rng.next() < p.mutationRate) {
+      const variantId = `v${this.nextVariantId++}`
+      const variantNum = this.variants.length + 1
+      const variantName = `Variant ${variantNum}`
+      // Mutate β: randomly increase or decrease by mutationMagnitude
+      const direction = this.rng.next() < 0.7 ? 1 : -1  // 70% chance of increased transmissibility
+      const betaChange = direction * p.mutationMagnitude
+      const newBeta = p.beta * (1 + betaChange)
+      // Immune escape: move a fraction of immune (R+V) back to S
+      const escapeFrac = p.immuneEscape
+      let escapedTotal = 0
+      for (const [, s] of this.states) {
+        const immune = s.R + s.V
+        const escaped = immune * escapeFrac
+        s.R = Math.max(0, s.R - escaped * (s.R / Math.max(1, immune)))
+        s.V = Math.max(0, s.V - escaped * (s.V / Math.max(1, immune)))
+        s.S += escaped
+        escapedTotal += escaped
+      }
+      // Update the pathogen's β to the new variant's β
+      p.beta = newBeta
+      this.variants.push({
+        id: variantId,
+        name: variantName,
+        parentId: this.variants.length > 0 ? this.variants[this.variants.length - 1].id : null,
+        emergedOnDay: this.day,
+        beta: newBeta,
+        immuneEscape: escapeFrac,
+        prevalence: 0,
+      })
+      this.events.push({
+        id: `evt-${this.events.length}`,
+        day: this.day,
+        type: 'variant_emerged',
+        regionId: null,
+        message: `New variant emerged: ${variantName} (β ${direction > 0 ? '+' : ''}${(betaChange * 100).toFixed(0)}%, immune escape ${(escapeFrac * 100).toFixed(0)}%). ${Math.round(escapedTotal).toLocaleString()} immune individuals lost protection.`,
+        value: newBeta,
+      })
+    }
   }
 
   private snapshotStates(): Map<string, RegionState> {
@@ -608,6 +659,7 @@ export class SimulationEngine {
       global: this.computeGlobalMetrics(),
       events: [...this.events],
       interventions: this.interventions.map((iv) => ({ ...iv })),
+      variants: [...this.variants],
       RtHistory: [...this.rtHistory],
       incidenceHistory: [...this.incidenceHistory],
       prevalenceHistory: [...this.prevalenceHistory],

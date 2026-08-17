@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import dynamic from 'next/dynamic'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { useEpiLab } from '@/lib/sim/store'
 import { TopBar } from './panels/TopBar'
@@ -8,34 +9,37 @@ import { ObjectiveBar } from './panels/ObjectiveBar'
 import { Timeline } from './panels/Timeline'
 import { SetupPanel } from './panels/SetupPanel'
 import { InterventionsPanel } from './panels/InterventionsPanel'
-import { RegionInspector } from './panels/RegionInspector'
-import { ScientificPanel } from './panels/ScientificPanel'
-import { WhyPanel } from './panels/WhyPanel'
-import { ExperimentsPanel } from './panels/ExperimentsPanel'
-import { MonteCarloPanel } from './panels/MonteCarloPanel'
-import { AgentInspector } from './panels/AgentInspector'
-import { WorldMap, useResizeObserver } from './map/WorldMap'
 import { ScenarioIntro } from './ScenarioIntro'
 import { ErrorBoundary } from './ErrorBoundary'
 import { cn } from '@/lib/utils'
+
+// Lazy-load heavy components to reduce initial bundle size and avoid
+// Turbopack OOM when compiling everything at once.
+const WorldMap = dynamic(() => import('./map/WorldMap').then(m => ({ default: m.WorldMap })), { ssr: false, loading: () => <PanelLoading label="Map" /> })
+// useResizeObserver is a lightweight hook, import directly.
+import { useResizeObserver } from './map/WorldMap'
+const RegionInspector = dynamic(() => import('./panels/RegionInspector').then(m => ({ default: m.RegionInspector })), { ssr: false, loading: () => <PanelLoading /> })
+const ScientificPanel = dynamic(() => import('./panels/ScientificPanel').then(m => ({ default: m.ScientificPanel })), { ssr: false, loading: () => <PanelLoading /> })
+const WhyPanel = dynamic(() => import('./panels/WhyPanel').then(m => ({ default: m.WhyPanel })), { ssr: false, loading: () => <PanelLoading /> })
+const ExperimentsPanel = dynamic(() => import('./panels/ExperimentsPanel').then(m => ({ default: m.ExperimentsPanel })), { ssr: false, loading: () => <PanelLoading /> })
+const MonteCarloPanel = dynamic(() => import('./panels/MonteCarloPanel').then(m => ({ default: m.MonteCarloPanel })), { ssr: false, loading: () => <PanelLoading /> })
+const AgentInspector = dynamic(() => import('./panels/AgentInspector').then(m => ({ default: m.AgentInspector })), { ssr: false, loading: () => <PanelLoading /> })
 import { Microscope, ChevronLeft, ChevronRight } from 'lucide-react'
 
 export function AppShell() {
-  // Drive the simulation loop.
-  const running = useEpiLab((s) => s.running)
+  // Drive the simulation loop. The rAF loop runs continuously; tick() internally
+  // checks `running` and no-ops if paused. We DON'T depend on `running` here
+  // to avoid re-subscribing the effect on every play/pause toggle.
   const tick = useEpiLab((s) => s.tick)
   React.useEffect(() => {
     let raf = 0
-    let last = performance.now()
-    const loop = (now: number) => {
-      const dt = now - last
-      last = now
-      tick(dt)
+    const loop = () => {
+      tick(16)  // ~16ms per frame
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [tick, running])
+  }, [tick])
 
   const setupOpen = useEpiLab((s) => s.setupOpen)
   const interventionsOpen = useEpiLab((s) => s.interventionsOpen)
@@ -160,5 +164,16 @@ function Footer() {
         <span className="font-mono">60 regions · ~6.6B synthetic people</span>
       </div>
     </footer>
+  )
+}
+
+function PanelLoading({ label }: { label?: string }) {
+  return (
+    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-foreground" />
+        <span className="font-mono text-[10px] uppercase tracking-wider">{label ? `${label} loading…` : 'Loading…'}</span>
+      </div>
+    </div>
   )
 }

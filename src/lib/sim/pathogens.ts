@@ -20,6 +20,9 @@ export const PATHOGENS: PathogenParams[] = [
     immunityDays: 365,
     waningResidualImmunity: 0.25,
     description: 'Respiratory pathogen with moderate transmissibility, seasonal waning immunity.',
+    mutationRate: 0.008,      // ~3 variant emerges per year
+    mutationMagnitude: 0.15,  // ±15% β change per mutation
+    immuneEscape: 0.15,       // 15% of immunity lost per variant
   },
   {
     id: 'covid-like',
@@ -36,6 +39,9 @@ export const PATHOGENS: PathogenParams[] = [
     immunityDays: 540,
     waningResidualImmunity: 0.30,
     description: 'Novel respiratory virus with high asymptomatic fraction and significant IFR.',
+    mutationRate: 0.006,      // ~2 variants per year
+    mutationMagnitude: 0.20,  // ±20% β change (variants like Delta, Omicron)
+    immuneEscape: 0.25,       // 25% immunity loss per variant
   },
   {
     id: 'measles-like',
@@ -52,6 +58,9 @@ export const PATHOGENS: PathogenParams[] = [
     immunityDays: Infinity,
     waningResidualImmunity: 0.95,
     description: 'Extremely contagious, lifelong immunity after recovery. Vaccination is decisive.',
+    mutationRate: 0.001,      // very stable RNA virus
+    mutationMagnitude: 0.05,
+    immuneEscape: 0.02,
   },
   {
     id: 'sars-like',
@@ -68,6 +77,9 @@ export const PATHOGENS: PathogenParams[] = [
     immunityDays: 720,
     waningResidualImmunity: 0.60,
     description: 'Low asymptomatic fraction, high severity, high case fatality among hospitalized.',
+    mutationRate: 0.003,
+    mutationMagnitude: 0.08,
+    immuneEscape: 0.05,
   },
   {
     id: 'ebola-like',
@@ -84,6 +96,9 @@ export const PATHOGENS: PathogenParams[] = [
     immunityDays: Infinity,
     waningResidualImmunity: 0.80,
     description: 'Lower transmissibility but extremely severe; containment hinges on isolation.',
+    mutationRate: 0.005,
+    mutationMagnitude: 0.10,
+    immuneEscape: 0.03,
   },
 ]
 

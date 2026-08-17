@@ -161,6 +161,16 @@ export function SetupPanel() {
                   format={(v) => `${(v * 100).toFixed(0)}%`}
                   hint="Fraction of hospitalized cases that die."
                 />
+                <SliderParam
+                  label="Mutation rate"
+                  value={pathogen.mutationRate * 1000}
+                  min={0}
+                  max={20}
+                  step={1}
+                  onChange={(v) => overridePathogenParam('mutationRate', v / 1000)}
+                  format={(v) => v.toFixed(0)}
+                  hint="Higher = more frequent variant emergence. 0 = stable pathogen."
+                />
               </div>
             ) : (
               <div className="space-y-3">
@@ -173,6 +183,9 @@ export function SetupPanel() {
                 <AdvancedParamRow label="Mortality (hospitalized)" value={pathogen.mortalityRate} min={0} max={1} step={0.01} fmt={(v) => v.toFixed(2)} onChange={(v) => overridePathogenParam('mortalityRate', v)} />
                 <AdvancedParamRow label="Hospital LOS (days)" value={pathogen.hospitalDays} min={1} max={30} step={1} fmt={(v) => v.toFixed(0)} onChange={(v) => overridePathogenParam('hospitalDays', v)} />
                 <AdvancedParamRow label="Immunity duration (days)" value={pathogen.immunityDays === Infinity ? 9999 : pathogen.immunityDays} min={30} max={9999} step={30} fmt={(v) => v >= 9999 ? '∞' : v.toFixed(0)} onChange={(v) => overridePathogenParam('immunityDays', v >= 9999 ? Infinity : v)} />
+                <AdvancedParamRow label="Mutation rate (per day)" value={pathogen.mutationRate} min={0} max={0.02} step={0.001} fmt={(v) => v.toFixed(4)} onChange={(v) => overridePathogenParam('mutationRate', v)} />
+                <AdvancedParamRow label="Mutation magnitude (β change)" value={pathogen.mutationMagnitude} min={0} max={0.5} step={0.05} fmt={(v) => `${(v * 100).toFixed(0)}%`} onChange={(v) => overridePathogenParam('mutationMagnitude', v)} />
+                <AdvancedParamRow label="Immune escape per variant" value={pathogen.immuneEscape} min={0} max={1} step={0.05} fmt={(v) => `${(v * 100).toFixed(0)}%`} onChange={(v) => overridePathogenParam('immuneEscape', v)} />
                 <div className="rounded-sm border border-border bg-muted/30 p-2 text-[11px] text-muted-foreground">
                   <span className="font-mono text-foreground">R₀ = β / γ = {(pathogen.beta / (1 / pathogen.infectiousDays)).toFixed(2)}</span>
                   <span className="mx-2 text-border">·</span>

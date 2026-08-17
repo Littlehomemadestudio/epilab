@@ -34,6 +34,23 @@ export interface PathogenParams {
   /** Relative cross-immunity retained after waning (0-1). */
   waningResidualImmunity: number
   description: string
+  /** Mutation rate: probability per day that a new variant emerges (0 = no mutation). */
+  mutationRate: number
+  /** Mutation magnitude: fractional change in β when a variant emerges (0.1 = ±10%). */
+  mutationMagnitude: number
+  /** Immune escape: fraction of existing immunity lost when a new variant emerges (0-1). */
+  immuneEscape: number
+}
+
+export interface Variant {
+  id: string
+  name: string
+  parentId: string | null
+  emergedOnDay: number
+  beta: number
+  immuneEscape: number
+  /** Fraction of total infections caused by this variant. */
+  prevalence: number
 }
 
 // ─── Region ──────────────────────────────────────────────────────────────────
@@ -167,6 +184,7 @@ export type EventType =
   | 'peak_infections'
   | 'containment'
   | 'extinction'
+  | 'variant_emerged'
 
 export interface SimulationEvent {
   id: string
@@ -280,6 +298,7 @@ export interface SimulationSnapshot {
   global: GlobalMetrics
   events: SimulationEvent[]
   interventions: Intervention[]
+  variants: Variant[]
   RtHistory: Array<{ day: number; value: number }>
   incidenceHistory: Array<{ day: number; value: number }>
   prevalenceHistory: Array<{ day: number; value: number }>

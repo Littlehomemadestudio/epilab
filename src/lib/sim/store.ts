@@ -29,6 +29,7 @@ interface EpiLabState {
   running: boolean
   speed: Speed
   lastTickAt: number
+  lastSnapshotAt: number  // throttle: timestamp of last snapshot update
   selectedRegionId: string | null
   selectedTravelEdge: { fromId: string; toId: string } | null
   whyOpen: boolean
@@ -87,6 +88,7 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
   running: false,
   speed: 1,
   lastTickAt: 0,
+  lastSnapshotAt: 0,
   selectedRegionId: null,
   selectedTravelEdge: null,
   whyOpen: false,
@@ -179,6 +181,7 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
       running: true,
       speed: 1,
       lastTickAt: performance.now(),
+      lastSnapshotAt: performance.now(),
       selectedRegionId: config.originRegionId,
     })
   },
@@ -193,6 +196,8 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
       snapshot: snap,
       running: false,
       speed: 1,
+      lastTickAt: performance.now(),
+      lastSnapshotAt: performance.now(),
     })
   },
 
@@ -208,7 +213,7 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
   setSpeed: (s) => set({ speed: s, lastTickAt: performance.now() }),
 
   tick: (dtMs) => {
-    const { engine, running, speed, lastTickAt } = get()
+    const { engine, running, speed, lastTickAt, lastSnapshotAt } = get()
     if (!engine || !running || speed === 0) {
       set({ lastTickAt: performance.now() })
       return
@@ -233,10 +238,23 @@ export const useEpiLab = create<EpiLabState>((set, get) => ({
     const newLast = lastTickAt + consumedRealMs
     if (engine.day >= engine.config.maxDays) {
       set({ running: false, lastTickAt: performance.now() })
+      // Final snapshot on stop.
+      get().ingestSnapshot()
+      return
     } else {
-      set({ lastTickAt: newLast })
+      // THROTTLE: Only update the snapshot at most every 150ms to avoid
+      // overwhelming React with re-renders at high simulation speeds.
+      // This is the key fix for the Turbopack OOM issue — at 100x speed,
+      // the sim steps ~100 days/sec but we only re-render ~7 times/sec.
+      const sinceSnapshot = now - lastSnapshotAt
+      if (sinceSnapshot >= 150) {
+        set({ lastTickAt: newLast, lastSnapshotAt: now })
+        get().ingestSnapshot()
+      } else {
+        // Just update timing, skip snapshot to reduce React pressure.
+        set({ lastTickAt: newLast })
+      }
     }
-    get().ingestSnapshot()
   },
 
   selectRegion: (id) => set({ selectedRegionId: id }),
