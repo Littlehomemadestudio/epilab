@@ -233,6 +233,52 @@ export const SCENARIOS: Scenario[] = [
     seasonalAmplitude: 0.25,
     seasonalPhase: 90,
   },
+  {
+    id: 'malaria-endemic',
+    name: 'Malaria Endemic',
+    tagline: 'The mosquito is mightier than the sword.',
+    description:
+      'A vector-borne pathogen is endemic in a tropical region. Long incubation, chronic infections, high asymptomatic fraction. Bed nets, indoor residual spraying, and antimalarial campaigns can reduce transmission. Seasonal rainfall drives mosquito population dynamics.',
+    objective: 'Reduce incidence by 50% compared to baseline. Deploy vector control measures.',
+    objectives: [
+      { type: 'max_deaths', threshold: 100000, label: 'Keep deaths under 100K' },
+      { type: 'min_vaccination', threshold: 0.2, label: 'Reach 20% population coverage with interventions' },
+    ],
+    difficulty: 'advanced',
+    pathogenId: 'malaria-like',
+    originRegionId: '404', // Kenya
+    initialInfected: 100,
+    maxDays: 365,
+    enableTravel: true,
+    startingInterventions: () => [
+      createIntervention('public_campaign', '404'),
+    ],
+    advanced: true,
+    seasonalAmplitude: 0.5,  // strong rainfall-driven seasonality
+    seasonalPhase: 90,       // peak during rainy season
+  },
+  {
+    id: 'cholera-outbreak',
+    name: 'Cholera Outbreak',
+    tagline: 'Water is life. And death.',
+    description:
+      'A water-borne pathogen erupts in a region with poor sanitation. Explosive spread through contaminated water supplies. Rapid onset, severe dehydration. Oral rehydration therapy, water treatment, and sanitation infrastructure are the key interventions.',
+    objective: 'Contain the outbreak within 180 days. Keep deaths under 50K.',
+    objectives: [
+      { type: 'contain', threshold: 1, label: 'Achieve containment within 180 days' },
+      { type: 'max_deaths', threshold: 50000, label: 'Keep deaths under 50K' },
+    ],
+    difficulty: 'standard',
+    pathogenId: 'cholera-like',
+    originRegionId: '231', // Ethiopia — lower baseline vaccination, denser
+    initialInfected: 200,
+    maxDays: 180,
+    enableTravel: false,
+    startingInterventions: () => [
+      createIntervention('water_treatment', '231'),
+    ],
+    advanced: false,
+  },
 ]
 
 export function scenarioById(id: string): Scenario {

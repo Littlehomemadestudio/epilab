@@ -234,6 +234,26 @@ export function WorldMap({ width, height }: WorldMapProps) {
             <stop offset="0%" stopColor="#0f1620" />
             <stop offset="100%" stopColor="#070a10" />
           </radialGradient>
+          <style>{`
+            @keyframes epilab-pulse {
+              0% { opacity: 0.6; transform: scale(1); }
+              50% { opacity: 0.2; transform: scale(1.4); }
+              100% { opacity: 0.6; transform: scale(1); }
+            }
+            .epilab-hot-pulse {
+              animation: epilab-pulse 2s ease-in-out infinite;
+              transform-origin: center;
+              transform-box: fill-box;
+            }
+            @keyframes epilab-dash {
+              0% { stroke-dashoffset: 20; }
+              100% { stroke-dashoffset: 0; }
+            }
+            .epilab-travel-flow {
+              stroke-dasharray: 3 17;
+              animation: epilab-dash 1.5s linear infinite;
+            }
+          `}</style>
         </defs>
         <rect width={width} height={height} fill="url(#oceanGlow)" />
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
@@ -325,6 +345,7 @@ export function WorldMap({ width, height }: WorldMapProps) {
                 stroke={stroke}
                 strokeWidth={isSel ? 2.2 : 0.6}
                 opacity={opacity}
+                className={r.hasFlow ? 'epilab-travel-flow' : undefined}
                 style={{ cursor: 'pointer' }}
                 onPointerEnter={() => setHovered(null)}
                 onClick={(e) => {
@@ -344,7 +365,7 @@ export function WorldMap({ width, height }: WorldMapProps) {
             const radius = 3 + intensity * 8
             return (
               <g key={`hot-${r.id}`} pointerEvents="none">
-                <circle cx={x} cy={y} r={radius * 2.4} fill="rgba(255,90,40,0.10)" />
+                <circle cx={x} cy={y} r={radius * 2.4} fill="rgba(255,90,40,0.10)" className="epilab-hot-pulse" />
                 <circle cx={x} cy={y} r={radius * 1.5} fill="rgba(255,90,40,0.18)" />
                 <circle cx={x} cy={y} r={radius} fill="rgba(255,160,40,0.85)" stroke="rgba(255,255,255,0.7)" strokeWidth={0.5} />
               </g>
@@ -355,17 +376,44 @@ export function WorldMap({ width, height }: WorldMapProps) {
           {REGIONS.map((r) => {
             const [x, y] = projectPoint(r.lng, r.lat)
             const isSelected = selectedRegionId === r.id
+            const isHovered = hovered === r.id
+            const showLabel = isSelected || isHovered
             return (
-              <circle
-                key={`hub-${r.id}`}
-                cx={x}
-                cy={y}
-                r={isSelected ? 2.5 : 1.1}
-                fill={isSelected ? '#e2e8f0' : 'rgba(180,200,220,0.4)'}
-                stroke={isSelected ? '#0a0e14' : 'none'}
-                strokeWidth={0.5}
-                pointerEvents="none"
-              />
+              <g key={`hub-${r.id}`}>
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={isSelected ? 2.5 : 1.1}
+                  fill={isSelected ? '#e2e8f0' : 'rgba(180,200,220,0.4)'}
+                  stroke={isSelected ? '#0a0e14' : 'none'}
+                  strokeWidth={0.5}
+                  pointerEvents="none"
+                />
+                {showLabel && (
+                  <g pointerEvents="none">
+                    <rect
+                      x={x + 4}
+                      y={y - 7}
+                      width={r.name.length * 5.5 + 8}
+                      height={14}
+                      rx={2}
+                      fill="rgba(10,14,20,0.9)"
+                      stroke="rgba(255,255,255,0.2)"
+                      strokeWidth={0.5}
+                    />
+                    <text
+                      x={x + 8}
+                      y={y + 3}
+                      fill={isSelected ? '#e2e8f0' : 'rgba(200,210,220,0.9)'}
+                      fontSize={9}
+                      fontFamily="monospace"
+                      fontWeight={isSelected ? 600 : 400}
+                    >
+                      {r.name}
+                    </text>
+                  </g>
+                )}
+              </g>
             )
           })}
         </g>
@@ -412,20 +460,6 @@ export function WorldMap({ width, height }: WorldMapProps) {
   )
 }
 
-// Helper to size the map to its container.
-export function useResizeObserver<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  const [size, setSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 })
-  useEffect(() => {
-    if (!ref.current) return
-    const el = ref.current
-    const ro = new ResizeObserver((entries) => {
-      for (const e of entries) {
-        setSize({ width: e.contentRect.width, height: e.contentRect.height })
-      }
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return { ref, size }
-}
+// Re-export the hook from the separate file for backward compatibility.
+// The hook is in its own file so that importing it doesn't pull in d3-geo.
+export { useResizeObserver } from './useResizeObserver'

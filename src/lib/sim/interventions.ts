@@ -207,6 +207,30 @@ export const INTERVENTION_PRESETS: InterventionPreset[] = [
     socialDisruption: 8,
     lever: 'mobility',
   },
+  {
+    type: 'vector_control',
+    label: 'Vector Control',
+    description: 'Insecticide-treated bed nets, indoor residual spraying, and larval source management. Reduces vector-borne transmission by targeting the mosquito population. Most effective against malaria-like pathogens.',
+    defaultCoverage: 0.6,
+    defaultEffectiveness: 0.50,
+    defaultImplementationDelay: 7,
+    defaultCompliance: 0.70,
+    costPerDay: 8,
+    socialDisruption: 3,
+    lever: 'beta',
+  },
+  {
+    type: 'water_treatment',
+    label: 'Water & Sanitation',
+    description: 'Water treatment, sanitation infrastructure, and hygiene promotion. Reduces fecal-oral transmission by ensuring clean water supplies. Most effective against cholera-like pathogens.',
+    defaultCoverage: 0.7,
+    defaultEffectiveness: 0.60,
+    defaultImplementationDelay: 10,
+    defaultCompliance: 0.80,
+    costPerDay: 10,
+    socialDisruption: 2,
+    lever: 'beta',
+  },
 ]
 
 export function presetByType(type: InterventionType): InterventionPreset {

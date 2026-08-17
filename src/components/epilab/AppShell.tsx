@@ -6,18 +6,20 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { useEpiLab } from '@/lib/sim/store'
 import { TopBar } from './panels/TopBar'
 import { ObjectiveBar } from './panels/ObjectiveBar'
-import { Timeline } from './panels/Timeline'
-import { SetupPanel } from './panels/SetupPanel'
-import { InterventionsPanel } from './panels/InterventionsPanel'
-import { ScenarioIntro } from './ScenarioIntro'
 import { ErrorBoundary } from './ErrorBoundary'
 import { cn } from '@/lib/utils'
 
-// Lazy-load heavy components to reduce initial bundle size and avoid
+// Import useResizeObserver from its own file (NOT from WorldMap) so that
+// importing it doesn't pull in the heavy d3-geo/topojson dependencies.
+import { useResizeObserver } from './map/useResizeObserver'
+
+// Lazy-load ALL heavy components to minimize initial bundle and avoid
 // Turbopack OOM when compiling everything at once.
 const WorldMap = dynamic(() => import('./map/WorldMap').then(m => ({ default: m.WorldMap })), { ssr: false, loading: () => <PanelLoading label="Map" /> })
-// useResizeObserver is a lightweight hook, import directly.
-import { useResizeObserver } from './map/WorldMap'
+const Timeline = dynamic(() => import('./panels/Timeline').then(m => ({ default: m.Timeline })), { ssr: false, loading: () => <PanelLoading label="Timeline" /> })
+const SetupPanel = dynamic(() => import('./panels/SetupPanel').then(m => ({ default: m.SetupPanel })), { ssr: false, loading: () => <PanelLoading label="Setup" /> })
+const InterventionsPanel = dynamic(() => import('./panels/InterventionsPanel').then(m => ({ default: m.InterventionsPanel })), { ssr: false, loading: () => <PanelLoading label="Interventions" /> })
+const ScenarioIntro = dynamic(() => import('./ScenarioIntro').then(m => ({ default: m.ScenarioIntro })), { ssr: false })
 const RegionInspector = dynamic(() => import('./panels/RegionInspector').then(m => ({ default: m.RegionInspector })), { ssr: false, loading: () => <PanelLoading /> })
 const ScientificPanel = dynamic(() => import('./panels/ScientificPanel').then(m => ({ default: m.ScientificPanel })), { ssr: false, loading: () => <PanelLoading /> })
 const WhyPanel = dynamic(() => import('./panels/WhyPanel').then(m => ({ default: m.WhyPanel })), { ssr: false, loading: () => <PanelLoading /> })
@@ -154,12 +156,12 @@ function Footer() {
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[10px] text-muted-foreground">
       <div className="flex items-center gap-3">
-        <span className="font-mono uppercase tracking-wider">EpiLab v0.1</span>
+        <span className="font-mono uppercase tracking-wider">EpiLab v0.6</span>
         <span className="hidden sm:inline">·</span>
         <span className="hidden sm:inline">A scientific epidemiology sandbox. <span className="text-amber-300/80">Not a real-world forecasting system.</span></span>
       </div>
       <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1"><Microscope className="h-3 w-3" />SEIR · RK4 · Multi-region</span>
+        <span className="flex items-center gap-1"><Microscope className="h-3 w-3" />SEIR · RK4 · Multi-region · Agent-based</span>
         <span>·</span>
         <span className="font-mono">60 regions · ~6.6B synthetic people</span>
       </div>

@@ -100,6 +100,44 @@ export const PATHOGENS: PathogenParams[] = [
     mutationMagnitude: 0.10,
     immuneEscape: 0.03,
   },
+  {
+    id: 'malaria-like',
+    name: 'Malaria-like (Vector-Borne)',
+    category: 'vector',
+    incubationDays: 12.0,    // long liver stage before blood-stage infection
+    infectiousDays: 60.0,    // chronic, relapsing infection if untreated
+    beta: 0.15,              // R0 ~9 in endemic areas with high mosquito density
+    asymptomaticFraction: 0.60,  // many asymptomatic carriers in endemic regions
+    asymptomaticRelativeInfectiousness: 0.8,  // asymptomatics still infectious to mosquitoes
+    hospitalizationRate: 0.08,
+    mortalityRate: 0.15,     // severe malaria CFR among hospitalized
+    hospitalDays: 5,
+    immunityDays: 180,       // partial immunity wanes in endemic areas
+    waningResidualImmunity: 0.40,
+    description: 'Vector-borne pathogen transmitted by mosquitoes. Long incubation, chronic infectious period, high asymptomatic fraction in endemic populations. Seasonality driven by rainfall/temperature affecting mosquito populations.',
+    mutationRate: 0.002,
+    mutationMagnitude: 0.06,
+    immuneEscape: 0.05,
+  },
+  {
+    id: 'cholera-like',
+    name: 'Cholera-like (Water-Borne)',
+    category: 'fecal-oral',
+    incubationDays: 1.5,      // rapid onset
+    infectiousDays: 5.0,     // short infectious period
+    beta: 0.35,              // R0 ~1.75 in areas with poor sanitation
+    asymptomaticFraction: 0.75,  // majority of infections are mild/asymptomatic
+    asymptomaticRelativeInfectiousness: 0.3,
+    hospitalizationRate: 0.20,  // severe dehydration requires hospitalization
+    mortalityRate: 0.10,     // untreated CFR can be 30-50%; with treatment ~1%
+    hospitalDays: 4,
+    immunityDays: 365,       // immunity lasts ~1-3 years
+    waningResidualImmunity: 0.30,
+    description: 'Water-borne pathogen spreading through contaminated water supplies. Explosive outbreaks in areas with poor sanitation. Rapid onset, severe dehydration, high hospitalization rate among symptomatic cases.',
+    mutationRate: 0.003,
+    mutationMagnitude: 0.08,
+    immuneEscape: 0.05,
+  },
 ]
 
 export function pathogenById(id: string): PathogenParams {

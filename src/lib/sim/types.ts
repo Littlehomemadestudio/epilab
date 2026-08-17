@@ -132,6 +132,8 @@ export type InterventionType =
   | 'healthcare_expansion'
   | 'public_campaign'
   | 'border_screening'
+  | 'vector_control'
+  | 'water_treatment'
 
 export interface Intervention {
   id: string
