@@ -12,13 +12,13 @@ interface Globe3DProps {
   height: number
 }
 
-// Real NASA Blue Marble textures from public folder
+// Real NASA Blue Marble textures from public folder (compressed for performance)
 const TEXTURE_URLS = {
   day: '/earth-blue-marble.jpg',
   night: '/earth-night.jpg',
-  bump: '/earth-topology.png',
-  specular: '/earth-water.png',
-  clouds: '/earth-clouds.png',
+  bump: '/earth-topology.jpg',
+  specular: '/earth-water.jpg',
+  clouds: '/earth-clouds.jpg',
 }
 
 export function Globe3D({ width, height }: Globe3DProps) {

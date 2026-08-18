@@ -12,8 +12,10 @@ import { cn } from '@/lib/utils'
 // Import useResizeObserver from its own file
 import { useResizeObserver } from './map/useResizeObserver'
 
-// 3D Globe — the new centerpiece
+// 3D Globe — lazy-loaded, optional (toggle between 2D map and 3D globe)
 const Globe3D = dynamic(() => import('./globe/Globe3D').then(m => ({ default: m.Globe3D })), { ssr: false, loading: () => <PanelLoading label="Globe" /> })
+// 2D SVG Map — default, lightweight, stable
+const WorldMap = dynamic(() => import('./map/WorldMap').then(m => ({ default: m.WorldMap })), { ssr: false, loading: () => <PanelLoading label="Map" /> })
 
 // Lazy-load heavy panels
 const Timeline = dynamic(() => import('./panels/Timeline').then(m => ({ default: m.Timeline })), { ssr: false, loading: () => <PanelLoading label="Timeline" /> })
@@ -77,6 +79,7 @@ export function AppShell() {
   const setupOpen = useEpiLab((s) => s.setupOpen)
   const interventionsOpen = useEpiLab((s) => s.interventionsOpen)
   const activeRightPanel = useEpiLab((s) => s.activeRightPanel)
+  const [use3DGlobe, setUse3DGlobe] = React.useState(false)
 
   const { ref: mapWrapRef, size: mapSize } = useResizeObserver<HTMLDivElement>()
 
@@ -107,14 +110,26 @@ export function AppShell() {
               <PanelResizeHandle className="w-1 bg-border hover:bg-primary/40" />
             </>
           )}
-          {/* Center — 3D Globe + Timeline */}
+          {/* Center — Map/Globe + Timeline */}
           <Panel defaultSize={56} minSize={30} order={2} className="flex min-h-0 flex-col">
-            <div ref={mapWrapRef} className="min-h-0 flex-1">
+            <div ref={mapWrapRef} className="relative min-h-0 flex-1">
               {mapSize.width > 0 && mapSize.height > 0 && (
-                <ErrorBoundary label="Globe error">
-                  <Globe3D width={mapSize.width} height={mapSize.height} />
+                <ErrorBoundary label="Map error">
+                  {use3DGlobe ? (
+                    <Globe3D width={mapSize.width} height={mapSize.height} />
+                  ) : (
+                    <WorldMap width={mapSize.width} height={mapSize.height} />
+                  )}
                 </ErrorBoundary>
               )}
+              {/* 2D/3D toggle */}
+              <button
+                onClick={() => setUse3DGlobe(!use3DGlobe)}
+                className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-sm border border-white/10 bg-black/70 px-2.5 py-1.5 text-[10px] font-mono uppercase tracking-wider text-white/60 backdrop-blur hover:text-white/90"
+                title={use3DGlobe ? "Switch to 2D map" : "Switch to 3D globe"}
+              >
+                {use3DGlobe ? '2D Map' : '3D Globe'}
+              </button>
             </div>
             <div className="h-44 shrink-0 border-t border-border">
               <Timeline />
