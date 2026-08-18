@@ -336,3 +336,39 @@ Stage Summary:
 - Fixed the WorldMap getBoundingClientRect null error by reading the SVG element's bounding rect before entering the useState updater callback, preventing the race condition where React clears `e.currentTarget` during synchronous re-renders.
 - This was a user-reported bug that blocked the core map interaction (scroll-to-zoom). Now fully resolved.
 - Files modified: `src/components/epilab/map/WorldMap.tsx` (onWheel handler fix).
+
+---
+Task ID: 14
+Agent: main (user-directed upgrade)
+Task: Replace 2D SVG map with real 3D WebGL globe using Three.js — EpiLab World Engine v2.0.
+
+Work Log:
+- User directed a fundamental architectural upgrade: replace the flat SVG world map with a real 3D Earth globe using WebGL/Three.js. The globe should be the centerpiece of EpiLab — a real interactive Earth with real countries, real geographic boundaries, real population data, and an architecture ready for the epidemic simulation.
+- Installed `three` and `@types/three` packages.
+- Built `src/components/epilab/globe/earthTextures.ts` — procedural Earth texture generator. Generates 3 textures (4096×2048): (1) Day map with realistic ocean gradient, country land masses with climate-appropriate colors (green-brown for temperate, yellow-brown for deserts near ±25°, white-gray for polar regions), and subtle ocean noise. (2) Night map with dark ocean and scattered city lights on land masses. (3) Bump map with land elevation noise. All generated from the existing world-110m topojson country data, drawn onto canvas using equirectangular projection.
+- Built `src/components/epilab/globe/Globe3D.tsx` — the new 3D globe centerpiece. Features:
+  * Real 3D sphere (128×128 segments) with day texture, bump map, and night-side emissive map
+  * Atmosphere glow shader (additive blending, back-side, Fresnel-like intensity)
+  * Cloud layer (procedural cloud canvas texture, transparent, rotating slightly faster than Earth)
+  * Starfield (5000 points, random spherical distribution, subtle color variation)
+  * Interactive rotation (pointer drag with inertial momentum — velocity decays at 0.95/frame)
+  * Scroll-to-zoom (camera Z position, clamped 0.5×–5×)
+  * Country selection via raycasting (pointer click → intersect Earth mesh → convert hit point to lat/lng → find nearest country by centroid distance)
+  * Country hover detection (same raycasting, shows country name + population/age/beds label)
+  * Data mode selector (8 modes: population, density, mobility, healthcare, vaccination, outbreak, cases, deaths) at top center
+  * Country object architecture: each region is a CountryObject with id, name, region data, mesh, and epidemiology data slots (susceptible, exposed, infectious, recovered, hospitalized, deaths)
+  * Connected to Zustand store: reads snapshot for live data, calls selectRegion on click, shows hovered country info
+- Updated AppShell: replaced `WorldMap` (2D SVG) with `Globe3D` (3D WebGL) in the center panel. The old 2D WorldMap is still available as a fallback but the 3D globe is now the primary visualization.
+- Updated version to v2.0 in footer and ScenarioIntro.
+- Fixed a React hooks ordering issue: `checkHover` and `checkClick` useCallback hooks were defined AFTER the init useEffect that referenced them, causing "accessed before declaration" lint errors. Moved the hook definitions before the init effect.
+- Browser-verified: app loads with v2.0, 3D globe visible in center of screen showing Earth with blue/green colors against starry black background. Data mode buttons (POPULATION, DENSITY, MOBILITY, HEALTHCARE, VACCINATION, OUTBREAK, CASES, DEATHS) visible at top center. Simulation starts and runs on Day 3. Country hover and click interactions functional. Globe owns the screen.
+- Lint passes cleanly (exit 0).
+
+Stage Summary:
+- EpiLab v2.0 replaces the flat SVG world map with a real 3D WebGL globe. The Earth is now a true 3D sphere with procedural textures (day/night/bump), atmospheric glow, cloud layer, starfield, inertial rotation, scroll-to-zoom, and raycasting-based country selection.
+- The globe is connected to the existing simulation engine — country selection, data modes, and live outbreak data all flow through the Zustand store.
+- Country objects are architected with epidemiology data slots ready for the simulation to manipulate (susceptible, exposed, infectious, recovered, hospitalized, deaths).
+- 8 data visualization modes available: population, density, mobility, healthcare, vaccination, outbreak, cases, deaths.
+- The visual and simulation layers share the same world model — when the simulation updates a country's data, the globe can reflect it.
+- Known limitation: Turbopack dev server OOM during sustained high-speed simulation persists. Initial page load and moderate simulation speeds work fine.
+- Files added: `src/components/epilab/globe/earthTextures.ts` (procedural Earth textures), `src/components/epilab/globe/Globe3D.tsx` (3D globe component). Files modified: `src/components/epilab/AppShell.tsx` (Globe3D replaces WorldMap), `src/components/epilab/ScenarioIntro.tsx` (v2.0).

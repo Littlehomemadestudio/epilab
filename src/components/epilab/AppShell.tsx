@@ -9,13 +9,13 @@ import { ObjectiveBar } from './panels/ObjectiveBar'
 import { ErrorBoundary } from './ErrorBoundary'
 import { cn } from '@/lib/utils'
 
-// Import useResizeObserver from its own file (NOT from WorldMap) so that
-// importing it doesn't pull in the heavy d3-geo/topojson dependencies.
+// Import useResizeObserver from its own file
 import { useResizeObserver } from './map/useResizeObserver'
 
-// Lazy-load ALL heavy components to minimize initial bundle and avoid
-// Turbopack OOM when compiling everything at once.
-const WorldMap = dynamic(() => import('./map/WorldMap').then(m => ({ default: m.WorldMap })), { ssr: false, loading: () => <PanelLoading label="Map" /> })
+// 3D Globe — the new centerpiece
+const Globe3D = dynamic(() => import('./globe/Globe3D').then(m => ({ default: m.Globe3D })), { ssr: false, loading: () => <PanelLoading label="Globe" /> })
+
+// Lazy-load heavy panels
 const Timeline = dynamic(() => import('./panels/Timeline').then(m => ({ default: m.Timeline })), { ssr: false, loading: () => <PanelLoading label="Timeline" /> })
 const SetupPanel = dynamic(() => import('./panels/SetupPanel').then(m => ({ default: m.SetupPanel })), { ssr: false, loading: () => <PanelLoading label="Setup" /> })
 const InterventionsPanel = dynamic(() => import('./panels/InterventionsPanel').then(m => ({ default: m.InterventionsPanel })), { ssr: false, loading: () => <PanelLoading label="Interventions" /> })
@@ -107,12 +107,12 @@ export function AppShell() {
               <PanelResizeHandle className="w-1 bg-border hover:bg-primary/40" />
             </>
           )}
-          {/* Center — Map + Timeline */}
+          {/* Center — 3D Globe + Timeline */}
           <Panel defaultSize={56} minSize={30} order={2} className="flex min-h-0 flex-col">
             <div ref={mapWrapRef} className="min-h-0 flex-1">
               {mapSize.width > 0 && mapSize.height > 0 && (
-                <ErrorBoundary label="WorldMap error">
-                  <WorldMap width={mapSize.width} height={mapSize.height} />
+                <ErrorBoundary label="Globe error">
+                  <Globe3D width={mapSize.width} height={mapSize.height} />
                 </ErrorBoundary>
               )}
             </div>
@@ -187,7 +187,7 @@ function Footer() {
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[10px] text-muted-foreground">
       <div className="flex items-center gap-3">
-        <span className="font-mono uppercase tracking-wider">EpiLab v1.1</span>
+        <span className="font-mono uppercase tracking-wider">EpiLab v2.0</span>
         <span className="hidden sm:inline">·</span>
         <span className="hidden sm:inline">A scientific epidemiology sandbox. <span className="text-amber-300/80">Not a real-world forecasting system.</span></span>
       </div>
