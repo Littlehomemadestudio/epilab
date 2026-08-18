@@ -12,7 +12,6 @@ interface Globe3DProps {
   height: number
 }
 
-// Real NASA Blue Marble textures from public folder (compressed for performance)
 const TEXTURE_URLS = {
   day: '/earth-blue-marble.jpg',
   night: '/earth-night.jpg',
@@ -29,16 +28,17 @@ export function Globe3D({ width, height }: Globe3DProps) {
   const earthGroupRef = React.useRef<THREE.Group | null>(null)
   const earthRef = React.useRef<THREE.Mesh | null>(null)
   const cloudsRef = React.useRef<THREE.Mesh | null>(null)
+  const clouds2Ref = React.useRef<THREE.Mesh | null>(null)
   const raycasterRef = React.useRef<THREE.Raycaster>(new THREE.Raycaster())
+  const clockRef = React.useRef<THREE.Clock>(new THREE.Clock())
 
-  // Interaction
   const [isDragging, setIsDragging] = React.useState(false)
   const dragStartRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 })
-  const rotationRef = React.useRef<{ x: number; y: number }>({ x: 0, y: -0.3 })
-  const rotationVelocityRef = React.useRef<{ x: number; y: number }>({ x: 0.0005, y: 0 })
+  const rotationRef = React.useRef<{ x: number; y: number }>({ x: 0, y: -0.35 })
+  const rotationVelocityRef = React.useRef<{ x: number; y: number }>({ x: 0.0004, y: 0 })
   const zoomRef = React.useRef<number>(1)
+  const targetZoomRef = React.useRef<number>(1)
 
-  // Store
   const snapshot = useEpiLab((s) => s.snapshot)
   const selectRegion = useEpiLab((s) => s.selectRegion)
   const [dataMode, setDataMode] = React.useState<DataMode>('population')
@@ -49,10 +49,9 @@ export function Globe3D({ width, height }: Globe3DProps) {
     specular: THREE.Texture; clouds: THREE.Texture
   } | null>(null)
 
-  // === HOVER/COUNTRY PICKING ===
+  // === COUNTRY PICKING ===
   const checkHover = React.useCallback((e: MouseEvent, camera: THREE.PerspectiveCamera) => {
-    const renderer = rendererRef.current
-    if (!renderer || !earthGroupRef.current) return
+    const renderer = rendererRef.current; if (!renderer || !earthGroupRef.current) return
     const rect = renderer.domElement.getBoundingClientRect()
     const mouse = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -66,16 +65,14 @@ export function Globe3D({ width, height }: Globe3DProps) {
         point.applyMatrix4(earthGroupRef.current.matrixWorld.clone().invert())
         const lat = Math.asin(point.y / 5) * (180 / Math.PI)
         const lng = Math.atan2(point.z, point.x) * (180 / Math.PI) - (rotationRef.current.x * 180 / Math.PI)
-        setHoveredCountry(findNearestCountry(lng, lat))
-        return
+        setHoveredCountry(findNearestCountry(lng, lat)); return
       }
     }
     setHoveredCountry(null)
   }, [])
 
   const checkClick = React.useCallback((e: MouseEvent, camera: THREE.PerspectiveCamera) => {
-    const renderer = rendererRef.current
-    if (!renderer || !earthGroupRef.current) return
+    const renderer = rendererRef.current; if (!renderer || !earthGroupRef.current) return
     const rect = renderer.domElement.getBoundingClientRect()
     const mouse = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -89,9 +86,7 @@ export function Globe3D({ width, height }: Globe3DProps) {
         point.applyMatrix4(earthGroupRef.current.matrixWorld.clone().invert())
         const lat = Math.asin(point.y / 5) * (180 / Math.PI)
         const lng = Math.atan2(point.z, point.x) * (180 / Math.PI) - (rotationRef.current.x * 180 / Math.PI)
-        const countryId = findNearestCountry(lng, lat)
-        if (countryId) selectRegion(countryId)
-        return
+        const cid = findNearestCountry(lng, lat); if (cid) selectRegion(cid); return
       }
     }
   }, [selectRegion])
@@ -99,25 +94,26 @@ export function Globe3D({ width, height }: Globe3DProps) {
   // === LOAD TEXTURES ===
   React.useEffect(() => {
     const loader = new THREE.TextureLoader()
-    const loadPromises = [
+    Promise.all([
       loadTexture(loader, TEXTURE_URLS.day),
       loadTexture(loader, TEXTURE_URLS.night),
       loadTexture(loader, TEXTURE_URLS.bump),
       loadTexture(loader, TEXTURE_URLS.specular),
       loadTexture(loader, TEXTURE_URLS.clouds),
-    ]
-    Promise.all(loadPromises).then(([day, night, bump, specular, clouds]) => {
+    ]).then(([day, night, bump, specular, clouds]) => {
       day.colorSpace = THREE.SRGBColorSpace
       night.colorSpace = THREE.SRGBColorSpace
       clouds.colorSpace = THREE.SRGBColorSpace
-      const maxAniso = rendererRef.current?.capabilities.getMaxAnisotropy() ?? 8
-      ;[day, night, bump, specular, clouds].forEach(t => { t.anisotropy = maxAniso; t.wrapS = THREE.RepeatWrapping })
+      const maxAniso = rendererRef.current?.capabilities.getMaxAnisotropy() ?? 16
+      ;[day, night, bump, specular, clouds].forEach(t => {
+        t.anisotropy = maxAniso; t.wrapS = THREE.RepeatWrapping
+        t.minFilter = THREE.LinearMipmapLinearFilter
+        t.magFilter = THREE.LinearFilter
+        t.generateMipmaps = true
+      })
       setTextures({ day, night, bump, specular, clouds })
       setLoading(false)
-    }).catch(err => {
-      console.error('Failed to load Earth textures:', err)
-      setLoading(false)
-    })
+    }).catch(err => { console.error('Failed to load Earth textures:', err); setLoading(false) })
   }, [])
 
   // === INIT SCENE ===
@@ -125,57 +121,91 @@ export function Globe3D({ width, height }: Globe3DProps) {
     if (!mountRef.current || width === 0 || height === 0) return
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#000003')
+    scene.background = new THREE.Color('#000002')
     sceneRef.current = scene
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000)
-    camera.position.set(0, 0, 15)
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 5000)
+    camera.position.set(0, 0, 16)
     cameraRef.current = camera
 
+    // High-quality renderer with max antialiasing
     const renderer = new THREE.WebGLRenderer({
-      antialias: true, alpha: true, powerPreference: 'high-performance',
+      antialias: true, alpha: false, powerPreference: 'high-performance',
+      stencil: false, depth: true,
     })
     renderer.setSize(width, height)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.15
+    renderer.toneMappingExposure = 1.2
     renderer.outputColorSpace = THREE.SRGBColorSpace
     mountRef.current.appendChild(renderer.domElement)
     rendererRef.current = renderer
 
-    // Realistic lighting
-    const sunLight = new THREE.DirectionalLight(0xfff8e8, 2.8)
-    sunLight.position.set(12, 4, 8)
+    // === REALISTIC LIGHTING ===
+    // Sun: warm, intense, positioned like real sunlight
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 3.0)
+    sunLight.position.set(15, 5, 10)
+    sunLight.intensity = 3.0
     scene.add(sunLight)
-    const ambient = new THREE.AmbientLight(0x223344, 0.35)
+
+    // Ambient: very dark, cool blue (simulates starlight)
+    const ambient = new THREE.AmbientLight(0x1a2233, 0.15)
     scene.add(ambient)
-    const rimLight = new THREE.DirectionalLight(0x3366aa, 0.6)
-    rimLight.position.set(-10, -2, -8)
-    scene.add(rimLight)
 
-    createStarfield(scene, 10000)
+    // Atmosphere bounce light: soft blue from behind (simulates atmospheric scattering on dark side)
+    const atmoBounce = new THREE.DirectionalLight(0x3a5a8a, 0.3)
+    atmoBounce.position.set(-12, 0, -8)
+    scene.add(atmoBounce)
 
+    // Subtle hemisphere light for fill
+    const hemiLight = new THREE.HemisphereLight(0x4477aa, 0x081020, 0.15)
+    scene.add(hemiLight)
+
+    // === STARFIELD ===
+    createStarfield(scene, 12000)
+
+    // === EARTH GROUP ===
     const earthGroup = new THREE.Group()
-    earthGroup.rotation.x = -0.3
+    earthGroup.rotation.x = -0.35
     earthGroup.name = 'earthGroup'
     scene.add(earthGroup)
     earthGroupRef.current = earthGroup
 
+    // === ANIMATION LOOP ===
     let frameId = 0
     const animate = () => {
       frameId = requestAnimationFrame(animate)
+      const dt = clockRef.current.getDelta()
+
       if (!isDragging) {
         rotationRef.current.x += rotationVelocityRef.current.x
         rotationRef.current.y += rotationVelocityRef.current.y
-        rotationVelocityRef.current.x *= 0.96
-        rotationVelocityRef.current.y *= 0.96
+        rotationVelocityRef.current.x *= 0.95
+        rotationVelocityRef.current.y *= 0.95
         if (Math.abs(rotationVelocityRef.current.x) < 0.0002) rotationVelocityRef.current.x = 0.0002
       }
+
+      // Smooth zoom
+      zoomRef.current += (targetZoomRef.current - zoomRef.current) * 0.1
+      camera.position.z = 16 / zoomRef.current
+
       if (earthGroupRef.current) {
         earthGroupRef.current.rotation.y = rotationRef.current.x
         earthGroupRef.current.rotation.x = Math.max(-1.4, Math.min(1.4, rotationRef.current.y))
       }
-      if (cloudsRef.current) cloudsRef.current.rotation.y = rotationRef.current.x * 1.08
+
+      // Clouds rotate at slightly different speeds for parallax effect
+      if (cloudsRef.current) {
+        cloudsRef.current.rotation.y = rotationRef.current.x * 1.06
+        // Subtle cloud drift
+        const t = clockRef.current.elapsedTime
+        cloudsRef.current.rotation.x = rotationRef.current.y + Math.sin(t * 0.02) * 0.003
+      }
+      if (clouds2Ref.current) {
+        clouds2Ref.current.rotation.y = rotationRef.current.x * 1.12
+        clouds2Ref.current.rotation.x = rotationRef.current.y - Math.sin(clockRef.current.elapsedTime * 0.015) * 0.002
+      }
+
       renderer.render(scene, camera)
     }
     animate()
@@ -199,18 +229,15 @@ export function Globe3D({ width, height }: Globe3DProps) {
         rotationVelocityRef.current.x = dx * 0.005
         rotationVelocityRef.current.y = dy * 0.005
         dragStartRef.current = { x: e.clientX, y: e.clientY }
-      } else {
-        checkHover(e, camera)
-      }
+      } else { checkHover(e, camera) }
     }
     const onPointerUp = (e: PointerEvent) => {
       setIsDragging(false)
-      canvas.releasePointerCapture(e.pointerId)
+      try { canvas.releasePointerCapture(e.pointerId) } catch {}
     }
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      zoomRef.current = Math.max(0.4, Math.min(8, zoomRef.current + e.deltaY * 0.001))
-      camera.position.z = 15 / zoomRef.current
+      targetZoomRef.current = Math.max(0.4, Math.min(10, targetZoomRef.current + e.deltaY * 0.001))
     }
     const onClick = (e: MouseEvent) => { if (!isDragging) checkClick(e, camera) }
 
@@ -232,37 +259,38 @@ export function Globe3D({ width, height }: Globe3DProps) {
     }
   }, [width, height, isDragging, checkHover, checkClick])
 
-  // === BUILD EARTH WITH REAL TEXTURES ===
+  // === BUILD HIGH-QUALITY EARTH ===
   React.useEffect(() => {
     if (!textures || !sceneRef.current || !earthGroupRef.current) return
 
     const earthGroup = earthGroupRef.current
     earthGroup.clear()
 
-    // === EARTH ===
-    const earthGeo = new THREE.SphereGeometry(5, 256, 256)
+    // === EARTH — ultra-detailed sphere ===
+    const earthGeo = new THREE.SphereGeometry(5, 512, 512)
     const earthMat = new THREE.MeshPhongMaterial({
       map: textures.day,
       bumpMap: textures.bump,
-      bumpScale: 0.12,
+      bumpScale: 0.15,        // Stronger terrain relief
       specularMap: textures.specular,
-      specular: new THREE.Color(0x2a4a6a),
-      shininess: 35,
+      specular: new THREE.Color(0x3a5a7a),
+      shininess: 50,          // Shinier oceans for realistic reflections
       emissiveMap: textures.night,
       emissive: new THREE.Color(0xffcc88),
-      emissiveIntensity: 0.5,
+      emissiveIntensity: 0.45,
     })
     const earth = new THREE.Mesh(earthGeo, earthMat)
     earth.name = 'earth'
     earthGroup.add(earth)
     earthRef.current = earth
 
-    // === ATMOSPHERE ===
-    const atmoGeo = new THREE.SphereGeometry(5.25, 128, 128)
-    const atmoMat = new THREE.ShaderMaterial({
+    // === INNER ATMOSPHERE — thin, bright blue at the surface ===
+    const innerAtmoGeo = new THREE.SphereGeometry(5.05, 256, 256)
+    const innerAtmoMat = new THREE.ShaderMaterial({
       uniforms: {
-        glowColor: { value: new THREE.Color(0x4488ff) },
-        intensity: { value: 1.5 },
+        glowColor: { value: new THREE.Color(0x88bbff) },
+        power: { value: 4.0 },
+        intensity: { value: 0.8 },
       },
       vertexShader: `
         varying vec3 vNormal;
@@ -275,44 +303,78 @@ export function Globe3D({ width, height }: Globe3DProps) {
       `,
       fragmentShader: `
         uniform vec3 glowColor;
+        uniform float power;
         uniform float intensity;
         varying vec3 vNormal;
         varying vec3 vPos;
         void main() {
           float fresnel = 1.0 - abs(dot(vNormal, -vPos));
-          fresnel = pow(fresnel, 3.0);
+          fresnel = pow(fresnel, power);
           gl_FragColor = vec4(glowColor, fresnel * intensity);
         }
       `,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      transparent: true,
+      depthWrite: false,
+    })
+    const innerAtmo = new THREE.Mesh(innerAtmoGeo, innerAtmoMat)
+    innerAtmo.name = 'innerAtmo'
+    earthGroup.add(innerAtmo)
+
+    // === OUTER ATMOSPHERE — broad, deep blue glow ===
+    const outerAtmoGeo = new THREE.SphereGeometry(5.4, 256, 256)
+    const outerAtmoMat = new THREE.ShaderMaterial({
+      uniforms: {
+        glowColor: { value: new THREE.Color(0x4477cc) },
+        power: { value: 2.5 },
+        intensity: { value: 1.2 },
+      },
+      vertexShader: innerAtmoMat.vertexShader,
+      fragmentShader: innerAtmoMat.fragmentShader,
       blending: THREE.AdditiveBlending,
       side: THREE.BackSide,
       transparent: true,
       depthWrite: false,
     })
-    const atmosphere = new THREE.Mesh(atmoGeo, atmoMat)
-    atmosphere.name = 'atmosphere'
-    earthGroup.add(atmosphere)
+    const outerAtmo = new THREE.Mesh(outerAtmoGeo, outerAtmoMat)
+    outerAtmo.name = 'outerAtmo'
+    earthGroup.add(outerAtmo)
 
-    // === CLOUDS ===
-    const cloudGeo = new THREE.SphereGeometry(5.04, 128, 128)
-    const cloudMat = new THREE.MeshLambertMaterial({
+    // === CLOUD LAYER 1 — main clouds ===
+    const cloud1Geo = new THREE.SphereGeometry(5.03, 256, 256)
+    const cloud1Mat = new THREE.MeshLambertMaterial({
       map: textures.clouds,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.55,
       depthWrite: false,
     })
-    const clouds = new THREE.Mesh(cloudGeo, cloudMat)
-    clouds.name = 'clouds'
-    earthGroup.add(clouds)
-    cloudsRef.current = clouds
+    const clouds1 = new THREE.Mesh(cloud1Geo, cloud1Mat)
+    clouds1.name = 'clouds'
+    earthGroup.add(clouds1)
+    cloudsRef.current = clouds1
+
+    // === CLOUD LAYER 2 — wispy upper atmosphere clouds ===
+    const cloud2Geo = new THREE.SphereGeometry(5.06, 128, 128)
+    const cloud2Mat = new THREE.MeshLambertMaterial({
+      map: textures.clouds,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+    const clouds2 = new THREE.Mesh(cloud2Geo, cloud2Mat)
+    clouds2.name = 'clouds2'
+    earthGroup.add(clouds2)
+    clouds2Ref.current = clouds2
 
     // === OUTBREAK MARKERS ===
     const markersGeo = new THREE.BufferGeometry()
     const markersMat = new THREE.PointsMaterial({
-      size: 0.2,
+      size: 0.25,
       vertexColors: true,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
       sizeAttenuation: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -324,8 +386,10 @@ export function Globe3D({ width, height }: Globe3DProps) {
     return () => {
       earthGroup.clear()
       earthGeo.dispose(); earthMat.dispose()
-      atmoGeo.dispose(); atmoMat.dispose()
-      cloudGeo.dispose(); cloudMat.dispose()
+      innerAtmoGeo.dispose(); innerAtmoMat.dispose()
+      outerAtmoGeo.dispose(); outerAtmoMat.dispose()
+      cloud1Geo.dispose(); cloud1Mat.dispose()
+      cloud2Geo.dispose(); cloud2Mat.dispose()
       markersGeo.dispose(); markersMat.dispose()
     }
   }, [textures])
@@ -343,7 +407,7 @@ export function Globe3D({ width, height }: Globe3DProps) {
       if (!rs || rs.I < 1) continue
       const latRad = r.lat * Math.PI / 180
       const lngRad = r.lng * Math.PI / 180
-      const radius = 5.03
+      const radius = 5.04
       positions.push(
         radius * Math.cos(latRad) * Math.cos(lngRad),
         radius * Math.sin(latRad),
@@ -366,9 +430,9 @@ export function Globe3D({ width, height }: Globe3DProps) {
 
   // === RENDER ===
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#000003]" ref={mountRef}>
+    <div className="relative h-full w-full overflow-hidden bg-[#000002]" ref={mountRef}>
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#000003]">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#000002]">
           <div className="flex flex-col items-center gap-4">
             <div className="relative h-16 w-16">
               <div className="absolute inset-0 animate-spin rounded-full border-2 border-white/10 border-t-blue-400" style={{ animationDuration: '1.2s' }} />
@@ -405,31 +469,82 @@ export function Globe3D({ width, height }: Globe3DProps) {
 }
 
 function loadTexture(loader: THREE.TextureLoader, url: string): Promise<THREE.Texture> {
-  return new Promise((resolve, reject) => {
-    loader.load(url, resolve, undefined, reject)
-  })
+  return new Promise((resolve, reject) => { loader.load(url, resolve, undefined, reject) })
 }
 
 function createStarfield(scene: THREE.Scene, count: number): void {
+  // Main star field — small distant stars
   const geo = new THREE.BufferGeometry()
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   for (let i = 0; i < count; i++) {
-    const r = 100 + Math.random() * 500
+    const r = 200 + Math.random() * 800
     const theta = Math.random() * Math.PI * 2
     const phi = Math.acos(Math.random() * 2 - 1)
     positions[i * 3] = r * Math.sin(phi) * Math.cos(theta)
     positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
     positions[i * 3 + 2] = r * Math.cos(phi)
     const t = Math.random()
-    if (t < 0.6) { colors[i*3]=0.9+Math.random()*0.1; colors[i*3+1]=0.92+Math.random()*0.08; colors[i*3+2]=1.0 }
-    else if (t < 0.85) { colors[i*3]=1.0; colors[i*3+1]=0.95; colors[i*3+2]=0.85 }
-    else { colors[i*3]=1.0; colors[i*3+1]=0.65+Math.random()*0.15; colors[i*3+2]=0.45+Math.random()*0.15 }
+    if (t < 0.5) { colors[i*3]=0.85+Math.random()*0.15; colors[i*3+1]=0.9+Math.random()*0.1; colors[i*3+2]=1.0 }
+    else if (t < 0.8) { colors[i*3]=1.0; colors[i*3+1]=0.92; colors[i*3+2]=0.82 }
+    else { colors[i*3]=1.0; colors[i*3+1]=0.6+Math.random()*0.2; colors[i*3+2]=0.35+Math.random()*0.15 }
   }
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  const mat = new THREE.PointsMaterial({ size: 0.7, vertexColors: true, transparent: true, opacity: 0.9, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const mat = new THREE.PointsMaterial({
+    size: 0.8, vertexColors: true, transparent: true, opacity: 0.85,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  })
   scene.add(new THREE.Points(geo, mat))
+
+  // Bright foreground stars — fewer, larger, more visible
+  const brightGeo = new THREE.BufferGeometry()
+  const brightPos = new Float32Array(200 * 3)
+  const brightCol = new Float32Array(200 * 3)
+  for (let i = 0; i < 200; i++) {
+    const r = 150 + Math.random() * 300
+    const theta = Math.random() * Math.PI * 2
+    const phi = Math.acos(Math.random() * 2 - 1)
+    brightPos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
+    brightPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
+    brightPos[i * 3 + 2] = r * Math.cos(phi)
+    brightCol[i * 3] = 0.9 + Math.random() * 0.1
+    brightCol[i * 3 + 1] = 0.92 + Math.random() * 0.08
+    brightCol[i * 3 + 2] = 0.95 + Math.random() * 0.05
+  }
+  brightGeo.setAttribute('position', new THREE.BufferAttribute(brightPos, 3))
+  brightGeo.setAttribute('color', new THREE.BufferAttribute(brightCol, 3))
+  const brightMat = new THREE.PointsMaterial({
+    size: 2.5, vertexColors: true, transparent: true, opacity: 1.0,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+  scene.add(new THREE.Points(brightGeo, brightMat))
+
+  // Milky Way band — subtle dense band of stars across the sky
+  const mwGeo = new THREE.BufferGeometry()
+  const mwPos = new Float32Array(5000 * 3)
+  const mwCol = new Float32Array(5000 * 3)
+  for (let i = 0; i < 5000; i++) {
+    const r = 400 + Math.random() * 600
+    const bandAngle = Math.random() * Math.PI * 2
+    const bandWidth = (Math.random() - 0.5) * 0.4 // narrow band
+    const theta = bandAngle
+    const phi = Math.PI / 2 + bandWidth
+    mwPos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
+    mwPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
+    mwPos[i * 3 + 2] = r * Math.cos(phi)
+    const brightness = 0.3 + Math.random() * 0.4
+    mwCol[i * 3] = brightness * 0.9
+    mwCol[i * 3 + 1] = brightness * 0.85
+    mwCol[i * 3 + 2] = brightness
+  }
+  mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPos, 3))
+  mwGeo.setAttribute('color', new THREE.BufferAttribute(mwCol, 3))
+  const mwMat = new THREE.PointsMaterial({
+    size: 0.4, vertexColors: true, transparent: true, opacity: 0.5,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+  scene.add(new THREE.Points(mwGeo, mwMat))
 }
 
 function findNearestCountry(lng: number, lat: number): string | null {
