@@ -135,10 +135,14 @@ export function WorldMap({ width, height }: WorldMapProps) {
   const onWheel = (e: ReactWheelEvent<SVGSVGElement>) => {
     e.preventDefault()
     const delta = -e.deltaY * 0.001
+    // Read rect BEFORE calling setTransform — the currentTarget may become
+    // null inside the setTransform callback (React may re-render synchronously).
+    const svgEl = e.currentTarget as SVGSVGElement | null
+    const rect = svgEl?.getBoundingClientRect()
+    if (!rect) return
     setTransform((t) => {
       const newK = Math.max(0.6, Math.min(12, t.k * (1 + delta)))
       // Zoom toward cursor position.
-      const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
       const cx = e.clientX - rect.left
       const cy = e.clientY - rect.top
       // Adjust translation so the point under cursor stays put.

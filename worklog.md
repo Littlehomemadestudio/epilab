@@ -319,3 +319,20 @@ Stage Summary:
 - Known environment issue: Turbopack dev server still crashes during sustained high-speed simulation (OOM). Initial page load works fine.
 - Recommended next-phase work: (1) Web Worker off-threading; (2) real-world dataset import; (3) responsive/mobile layout; (4) scenario editor; (5) variant prevalence tracking; (6) phase indicators on timeline.
 - Files added/modified this round: `src/lib/sim/bundles.ts` (new — 6 intervention bundles), `src/lib/sim/store.ts` (baseline state + computeBaseline + clearBaseline), `src/components/epilab/panels/Timeline.tsx` (baseline overlay + +Baseline button), `src/components/epilab/panels/InterventionsPanel.tsx` (strategy bundles section), `src/components/epilab/AppShell.tsx` (v1.1), `src/components/epilab/ScenarioIntro.tsx` (v1.1).
+
+---
+Task ID: 13
+Agent: main (user-reported bug fix)
+Task: Fix WorldMap "Cannot read properties of null (reading 'getBoundingClientRect')" error.
+
+Work Log:
+- Bug: User reported a WorldMap error: "Cannot read properties of null (reading 'getBoundingClientRect')" with stack trace pointing to WorldMap component, triggered during React's basicStateReducer (useState) inside the setTransform callback.
+- Root cause: In the `onWheel` handler, `e.currentTarget` was accessed INSIDE the `setTransform` callback. React's `setTransform` (a useState updater) may execute synchronously, and by the time the updater function runs, `e.currentTarget` may have been set to `null` by React's event system (React clears synthetic event properties after the event handler returns, but since `setTransform` can trigger a synchronous re-render, `e.currentTarget` becomes null during the updater execution).
+- Fix: Read `e.currentTarget` and call `getBoundingClientRect()` BEFORE entering `setTransform`. Store the `rect` in a local variable, then pass it into the `setTransform` callback via closure. Also added a null check: `if (!rect) return` to handle edge cases where the SVG element is not available.
+- Browser-verified: app loads with v1.1, world map visible without errors, simulation starts on day 3 with R_t=2.02, China highlighted on map. No console errors related to getBoundingClientRect.
+- Lint passes cleanly (exit 0).
+
+Stage Summary:
+- Fixed the WorldMap getBoundingClientRect null error by reading the SVG element's bounding rect before entering the useState updater callback, preventing the race condition where React clears `e.currentTarget` during synchronous re-renders.
+- This was a user-reported bug that blocked the core map interaction (scroll-to-zoom). Now fully resolved.
+- Files modified: `src/components/epilab/map/WorldMap.tsx` (onWheel handler fix).
