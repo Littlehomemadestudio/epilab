@@ -12,9 +12,9 @@ interface Globe3DProps {
 const TEXTURE_URLS = {
   day: '/earth-blue-marble.jpg',
   night: '/earth-night.jpg',
-  bump: '/earth-topology.jpg',
-  specular: '/earth-water.jpg',
-  clouds: '/earth-clouds.jpg',
+  bump: '/earth-topology.png',
+  specular: '/earth-water.png',
+  clouds: '/earth-clouds.png',
 }
 
 // Atmosphere shader strings (defined outside component so they're stable)
@@ -154,10 +154,17 @@ export function Globe3D({ width, height }: Globe3DProps) {
       const hits = raycasterRef.current.intersectObject(earthGroupRef.current, true)
       for (const h of hits) {
         if (h.object.name === 'earth') {
+          // Transform world hit point into the Earth's local (unrotated) space
           const p = h.point.clone()
           p.applyMatrix4(earthGroupRef.current.matrixWorld.clone().invert())
-          const lat = Math.asin(p.y / 5) * (180 / Math.PI)
-          const lng = Math.atan2(p.z, p.x) * (180 / Math.PI) - (rotationRef.current.x * 180 / Math.PI)
+          // In Three.js SphereGeometry UV mapping:
+          //   +X axis = longitude 0° (Greenwich)
+          //   +Z axis = longitude -90° (Americas)
+          //   -X axis = longitude 180°
+          //   -Z axis = longitude +90° (Asia)
+          // So longitude = atan2(-z, x)
+          const lat = Math.asin(Math.max(-1, Math.min(1, p.y / 5))) * (180 / Math.PI)
+          const lng = Math.atan2(-p.z, p.x) * (180 / Math.PI)
           return findNearestCountry(lng, lat)
         }
       }
@@ -242,8 +249,8 @@ export function Globe3D({ width, height }: Globe3DProps) {
       // EARTH — 512-segment sphere for ultra-smooth surface
       const earthGeo = new THREE.SphereGeometry(5, 512, 512)
       const earthMat = new THREE.MeshPhongMaterial({
-        map: day, bumpMap: bump, bumpScale: 0.15,
-        specularMap: specular, specular: new THREE.Color(0x3a5a7a), shininess: 50,
+        map: day, bumpMap: bump, bumpScale: 0.2,
+        specularMap: specular, specular: new THREE.Color(0x3a5a7a), shininess: 60,
         emissiveMap: night, emissive: new THREE.Color(0xffcc88), emissiveIntensity: 0.4,
       })
       const earth = new THREE.Mesh(earthGeo, earthMat)
@@ -278,7 +285,7 @@ export function Globe3D({ width, height }: Globe3DProps) {
       // CLOUDS
       const cloudsMesh = new THREE.Mesh(
         new THREE.SphereGeometry(5.03, 256, 256),
-        new THREE.MeshLambertMaterial({ map: clouds, transparent: true, opacity: 0.5, depthWrite: false })
+        new THREE.MeshLambertMaterial({ map: clouds, transparent: true, opacity: 0.18, depthWrite: false })
       )
       cloudsMesh.name = 'clouds'
       earthGroup.add(cloudsMesh)
